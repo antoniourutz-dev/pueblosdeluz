@@ -99,4 +99,20 @@ dialog{background:var(--paper);border:0;border-radius:12px;color:var(--ink);widt
 .hydromap{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}#hydro[aria-pressed=true]{background:var(--dark);color:white}
 .deck button{text-align:center;display:grid;place-items:center}
 @media(max-width:740px){.toolbar #tipo,.toolbar #prov,.toolbar #zona,.toolbar #provincia,.toolbar #reg{width:100%;flex-basis:100%}.tripnav a:not(.bare){flex-basis:45%}.toolbar #hydro{flex-basis:100%}.tripnav a.bare{flex-basis:28%}}
-
+.flytime{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}
+.flytime button{font-weight:600;font-size:.95rem;background:#efeadf;border:1px solid var(--line);border-radius:6px;padding:.5rem .96rem}
+.flytime button[aria-pressed=true]{color:white;background:var(--dark);border-color:var(--dark)}
+#stops[hidden],.tripinfo label[hidden]{display:none}
+@media(max-width:740px){.flytime{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}.flytime button{font-size:.76rem;padding:.65rem .12rem}}
+.ruta-card details{font-size:.98rem;margin:.5rem 0 1.4rem}.ruta-card summary{cursor:pointer;color:var(--teal);font-weight:600}.ruta-card li{padding:.2em 0}.ruta-card li a:hover{text-decoration:underline}
+.ruta-card .actions{margin:auto 0 0}.prose>.ruta-card{display:block;max-width:780px}
+.guia{padding:16px 21px;margin:12px 0 18px;background:#f2edde;border-radius:8px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.guia b,.guia .eyebrow{display:block}.guia b{font:600 1.28rem var(--display);margin-top:5px}.guia p{margin:0;font-size:1rem}
+.guia p{grid-column:1/-1}.giro{display:flex;gap:7px;align-items:center}.giro select{min-width:0;max-width:min(28vw,380px)}.giro .btn{min-height:44px}
+@media(max-width:980px){.guia{grid-template-columns:1fr}.giro select{flex:1;max-width:none}.guia{padding:12px}.guia p{font-size:.92rem}}
+@media(max-width:640px){.giro{display:grid;grid-template-columns:1fr 1fr}.giro select{grid-row:1;grid-column:1/-1;width:100%;max-width:100%}.guia{grid-template-columns:minmax(0,1fr)}.tripnav a.bare{flex-basis:20%;font-size:.84rem}}
+.tripinfo{gap:9px 18px;font-size:.88rem}
+.tripinfo select{font-size:.92rem;min-height:40px;padding-block:6px;padding-left:9px;font-weight:500}
+.tripinfo #meter{font-variant-numeric:tabular-nums;color:var(--dark);font-weight:600;min-width:3.5em}
+.tripinfo input{min-height:19px;margin:0 3px 0 0}
+@media(max-width:740px){.tripinfo{gap:9px 12px}.tripinfo .perfil{order:1}.tripinfo #meter{order:2}.tripinfo #report{order:3;flex-basis:100%}}

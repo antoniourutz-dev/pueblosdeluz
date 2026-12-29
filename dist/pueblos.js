@@ -1290,6 +1290,10 @@ const pueblos=[
    [
     "La Casa de la Arquitectura",
     "https://lacasadelaarquitectura.es/recurso/pueblo-de-colonizacion-de-vegaviana/b479bf8b-2d77-43a3-a9c0-a87678f2af07"
+   ],
+   [
+    "COAM · Vegaviana, memoria colonizada. Testimonios de NOPHOTO",
+    "https://www.coam.org/media/Default%20Files/fundacion/biblioteca/donativos%20de%20autor/VEGAVIANA-MEMORIA-COLONIZADA.pdf#page=4"
    ]
   ],
   "municipio": "Vegaviana",
@@ -1298,7 +1302,8 @@ const pueblos=[
   "resumen": "El poblado se construyó entre 1954 y 1959. La bibliografía de la UEx sitúa la llegada de los primeros 58 colonos en 1956. Se constituyó como municipio en 2009.",
   "arquitectura": "Cuatro grandes manzanas conservan parte del encinar. Las familias podían entrar a sus casas desde el interior arbolado mientras carros y animales usaban otras calles.",
   "obras": "1954–1959",
-  "llegada": "1956 · según estudio UEx"
+  "llegada": "1956 · según estudio UEx",
+  "familias": "Algunas familias participaron en la construcción del pueblo desde 1955. Los recuerdos recogidos por NOPHOTO dan una idea de las diferencias entre los recién llegados. Para quien apenas podía alimentar a sus hijos, disponer de dos caballos de labor suponía una ventaja enorme."
  },
  {
   "name": "Alagón del Río",
@@ -1312,6 +1317,10 @@ const pueblos=[
    [
     "Universidad de Extremadura · Valle del Alagón, p. 134",
     "https://dehesa.unex.es/server/api/core/bitstreams/2e1cc70d-61ba-46a2-8414-4a0c0de3297b/content#page=134"
+   ],
+   [
+    "Universidad de Extremadura · Las estancias de Alagón del Río",
+    "https://dehesa.unex.es/server/api/core/bitstreams/2e1cc70d-61ba-46a2-8414-4a0c0de3297b/content#page=144"
    ]
   ],
   "municipio": "Alagón del Río",
@@ -1319,7 +1328,8 @@ const pueblos=[
   "autor": "Manuel García Creus y José Subirana",
   "resumen": "En 1958 llegaron familias desplazadas de Granadilla por el embalse de Gabriel y Galán. Otras procedían de Martinebrón y de Las Hurdes. El municipio se constituyó en 2009.",
   "arquitectura": "La Universidad de Extremadura atribuye el proyecto de 1957 a Manuel García Creus y José Subirana y cifra en 200 las viviendas iniciales. La fotografía aérea permite reconocer la planta triangular.",
-  "llegada": "1958 · desde Granadilla"
+  "llegada": "1958 · desde Granadilla",
+  "familias": "Las familias pasaron una temporada en barracones agrupados en las llamadas estancias. El techo inicial de cartón piedra dejaba entrar la lluvia. La Universidad de Extremadura documenta su sustitución por placas de fibrocemento mientras se esperaba la entrega de las casas."
  },
  {
   "name": "El Batán",
@@ -1616,13 +1626,22 @@ const pueblos=[
    [
     "Diputación de Cáceres · Campo Arañuelo, p. 38",
     "https://retodemografico.dip-caceres.es/wp-content/uploads/2022/11/Campo-Aranuelo-catalogo.pdf#page=38"
+   ],
+   [
+    "Desplazados · Memorias ahogadas, p. 42",
+    "https://desplazados.org/wp-content/uploads/2021/12/Memorias-Ahogadas.-El-informe-desplazados.org-30-11-21.pdf#page=43"
+   ],
+   [
+    "Canal Extremadura · La memoria de Talavera la Vieja en Rosalejo",
+    "https://www.canalextremadura.es/television/territorio-extremadura/el-eco-de-talavera-la-vieja-resuena-en-rosalejo"
    ]
   ],
   "municipio": "Rosalejo",
   "proyecto": "Sin confirmar",
   "autor": "Sin confirmar",
-  "resumen": "Rosalejo se convirtió en entidad local menor en 1986 y en municipio en 1994. Las referencias a familias trasladadas desde Talavera la Vieja se conservan como pista pendiente de contraste.",
-  "arquitectura": "En el centro del pueblo se conserva el rollo del siglo XVIII que trajeron de Talavera la Vieja. También llegó de allí la imagen de San Agustín. El Museo Etnográfico y del Tabaco guarda fotografías antiguas y útiles de labranza."
+  "resumen": "Algunas familias de Talavera la Vieja se instalaron en Rosalejo tras perder su pueblo bajo las aguas de Valdecañas. Rosalejo se convirtió en entidad local menor en 1986 y en municipio en 1994.",
+  "arquitectura": "En el centro del pueblo se conserva el rollo del siglo XVIII que trajeron de Talavera la Vieja. También llegó de allí la imagen de San Agustín. El Museo Etnográfico y del Tabaco guarda fotografías antiguas y útiles de labranza.",
+  "familias": "Indalecio tenía 23 años cuando lo trasladaron de Talavera la Vieja a Rosalejo. En el informe Memorias ahogadas recuerda que la salida fue forzosa y considera insuficiente la compensación recibida. Su testimonio permite distinguir el traslado por un embalse de la solicitud de un lote de regadío."
  },
  {
   "name": "Tiétar",

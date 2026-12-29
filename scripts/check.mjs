@@ -31,7 +31,18 @@ for(let d of lugares){
 for(const [file] of fotos)assert(existsSync(join(root,'img',file)),file);
 for(const d of materiales)assert(d.credito&&d.titulo&&pueblos[d.pueblo]&&d.ruta&&!d.ruta.includes('..'));
 for(const k of Object.keys(modelos))assert(run('estudio(modelos['+k+'][0]).polys.length')>0);
-const checks=['home()','historia()','agua()','colonos()','familias()','catalog()','archivo()','sourcesPage()','infraestructura()'];
+const checks=['home()','historia()','agua()','colonos()','familias()','catalog()','archivo()','sourcesPage()','infraestructura()','rutasPage()'];
+const tours=run('rutasAgua');
+assert.equal(tours.length,13);
+const stops=new Set(tours.flatMap(t=>t.paradas));
+for(let i=0;i<pueblos.length;i++)assert(stops.has(i),pueblos[i].name);
+for(let t of tours)for(let i of t.paradas){
+ assert(lugares[i]);
+ for(let aire of [true,false])checks.push('visitPage('+i+','+aire+',rutasAgua['+t.id+'])')
+}
+assert.equal(run('generarRelieve({relief:[],water:[]})'),null);
+assert(run('(()=>{let model=generarRelieve({water:[],relief:[100,200].map((h,i)=>({attr:{cota_0201:h},p:[[-650,i*700],[650,i*700]]}))});return model.height(0,600)>model.height(0,25)})()'));
+
 pueblos.forEach((d,i)=>checks.push('place('+i+')','modelPage('+i+')','card('+i+')'));
 lugares.forEach((d,i)=>checks.push('visitPage('+i+',false)','visitPage('+i+',true)','orthoPage('+i+')','mapPage('+i+')'));
 red.forEach((d,i)=>checks.push('obra('+i+')','obraCard(red['+i+'])'));
@@ -47,3 +58,18 @@ for(let check of checks){
  }
 }
 console.log('Validadas',checks.length,'vistas y componentes,',pueblos.length,'pueblos,',red.length,'fichas de obras y',lugares.length,'destinos.');
+// Rendimiento y fidelidad del terreno.
+assert(run('(()=>{let model=generarRelieve({water:[],relief:[100,200].map((h,i)=>({attr:{cota_0201:h},p:[[-650,i*700],[650,i*700]]}))});return model.light.points.length===49*49 && model.light.points.at(-1)===model.points.at(-1) && model.light.points[49*24+24]===model.points[97*48+48]})()'));
+for(const flight of [true,false]){
+ const control=run("controlCalidad('auto',"+flight+")");
+ assert.equal(control.choose(false),2);
+ assert.equal(control.choose(true),flight?0:1);
+ for(let j=0;j<230;j++)control.sample(16.66);
+ assert.equal(control.choose(true),2);
+ for(let j=0;j<60;j++)control.sample(50);
+ assert.equal(control.choose(true),0);
+ assert.equal(control.choose(false),2);
+ assert.equal(run("controlCalidad('fine',"+flight+").choose(true)"),2);
+ assert.equal(run("controlCalidad('fast',"+flight+").choose(true)"),0)
+}
+console.log("Verificados los controles de calidad y las mallas del relieve.");

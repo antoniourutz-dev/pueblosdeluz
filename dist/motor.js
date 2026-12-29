@@ -82,27 +82,34 @@ function buildSurface(src,buildings,photo,waterOn,flight){
 // Proyección con recorte del plano cercano. Los equipos sin WebGL usan el mismo modelo de edificios.
 function createScene(canvas,src,buildings,photo,waterOn,flight){
  const ctx=canvas.getContext('2d',{alpha:false});
- let ground=buildSurface(src,buildings,photo,waterOn,flight),lastW=0,lastH=0,buf,base=document.createElement('canvas'),baseCtx=base.getContext('2d',{alpha:false});
- const fog=[226,224,199],trees=photo?grove(ground,src):[],crowns=Array.from({length:6},(_,i)=>crown(i)),objects=buildings.concat(trees);
+ let ground=buildSurface(src,buildings,photo,waterOn,flight),lastW=0,lastH=0,buf,base=document.createElement('canvas'),baseCtx=base.getContext('2d',{alpha:true});
+ const relief=flight&&!src.archive?generarRelieve(src):null;let zbuf;
+ const fog=[226,224,199],trees=photo&&!src.archive?grove(ground,src):[],crowns=flight?[]:Array.from({length:6},(_,i)=>crown(i)),objects=buildings.concat(trees);
  let roads=[],rx=Infinity,ry=Infinity;
  function draw(cam){
   const W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return;
-  const device=Math.min(1.6,window.devicePixelRatio||1);
-  if(lastW!==W||lastH!==H){
+  const level=cam.quality??2,device=Math.min([1,1.3,1.6][level],window.devicePixelRatio||1);
+  // Presupuesto de píxeles en ambos ejes, también en orientación vertical.
+  const tw=Math.max(1,Math.round(W*Math.min(1,[496,704,900][level]/W,[570,760,1024][level]/H)));
+  if(lastW!==W||lastH!==H||base.width!==tw||canvas.width!==Math.round(W*device)||canvas.height!==Math.round(H*device)){
    lastW=W;lastH=H;canvas.width=Math.round(W*device);canvas.height=Math.round(H*device);
-   base.width=Math.min(900,W);base.height=Math.round(base.width*H/W);
-   buf=baseCtx.createImageData(base.width,base.height)
+   base.width=tw;base.height=Math.max(1,Math.round(tw*H/W));
+   buf=baseCtx.createImageData(base.width,base.height);zbuf=new Float32Array(base.width*base.height)
   }
   ctx.setTransform(device,0,0,device,0,0);
   let u=Math.cos(cam.yaw),v=Math.sin(cam.yaw),c=Math.cos(cam.tilt),s=Math.sin(cam.tilt),
    f=Math.min(H*1.04,W*.84),X=cam.x,Y=cam.y,Z=cam.z,mid=H*.5;
-  const view=([x,y,z])=>{let dx=x-X,dy=y-Y,d=dx*v-dy*u;return [dx*u+dy*v,(Z-z)*c-d*s,d*c+(Z-z)*s]};
+  const terrain=relief&&cam.relief;let groundZ=0;if(terrain)Z+=relief.height(X,Y);
+  const view=([x,y,z])=>{let dx=x-X,dy=y-Y,d=dx*v-dy*u;return [dx*u+dy*v,(Z-z-groundZ)*c-d*s,d*c+(Z-z-groundZ)*s]};
   const screen=q=>[W/2+q[0]*f/q[2],mid+q[1]*f/q[2]];
-  let sky=ctx.createLinearGradient(0,0,0,Math.max(1,mid-f*Math.tan(cam.tilt)));
-  sky.addColorStop(0,'#83bed5');sky.addColorStop(.8,'#d1e4df');sky.addColorStop(1,'#eee5ca');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  const horizon=mid-f*Math.tan(cam.tilt);
+  let sky=ctx.createLinearGradient(0,Math.min(0,horizon-H*.73),0,Math.max(1,horizon));
+  sky.addColorStop(0,'#5396bf');sky.addColorStop(.65,'#bfdae1');sky.addColorStop(1,'#f6ead1');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
   // Muestreo inverso de una ortofoto georreferenciada. Se calcula un incremento por línea de pantalla.
   let BW=base.width,BH=base.height,px=new Uint32Array(buf.data.buffer),ratio=W/BW,m=2048/3400,start=BH,tex=ground.pixels;
-  for(let row=0;row<BH;row++){
+  if(terrain){
+   pintarTerreno(level<2&&cam.z>=105?relief.light:relief,buf,tex,view,screen,W,H,zbuf,cam.tilt,f);start=0
+  }else for(let row=0;row<BH;row++){
    let a=((row+.5)*ratio-mid)/f,den=s+a*c;if(den<=0)continue;
    if(start===BH)start=row;
    let depth=Z/den,dist=depth*(c-a*s),step=ratio*depth/f,x=1024+(X+dist*v-W*.5*depth*u/f)*m,y=1024+(Y-dist*u-W*.5*depth*v/f)*m;
@@ -129,18 +136,59 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
   }
   if(!flight){
    if(Math.hypot(X-rx,Y-ry)>22){rx=X;ry=Y;roads=pathDetail(src,X,Y)}
-   for(let p of roads)face(p.side,'#d7c8ae');
+   const asphalt=ctx.createLinearGradient(0,horizon,0,Math.max(horizon+1,H));
+   asphalt.addColorStop(0,'#c7beb0');asphalt.addColorStop(.38,'#a39c90');asphalt.addColorStop(1,'#847d72');
+   for(let p of roads)face(p.side,'#cfbda2');
    for(let p of roads)for(let e of p.edge)face(e,'#f2dfbe');
-   for(let p of roads){face(p.lane,'#a49e94');if(p.mark)face(p.mark,'#efe8cf')}
+   for(let p of roads){
+    face(p.lane,asphalt);
+    if(p.mark)face(p.mark,'#efe8cf');
+    for(let drain of p.drains)face(drain,'#42392e38')
+   }
+   if(level===2)for(let p of roads)for(let seam of p.seams)face(seam,'#5d534745');
   }
+  const range2=flight?1960000:[50176,108900,235225][level];
+  const shadowLimit=[42,60,105][level],wallLimit=[460,770,1500][level];
+  const edgeLimit=[18,38,90][level],paneLimit=[54,83,176][level];
+  const trimLimit=[15,32,54][level],frameLimit=[17,31,44][level];
   let show=[];
   for(let b of objects){
+   let dx=b.x-X,dy=b.y-Y,dist2=dx*dx+dy*dy;
+   if(dist2>range2)continue;
+   if(terrain&&b.alt==null)b.alt=relief.height(b.x,b.y);
+   groundZ=terrain?b.alt:0;
    let [x,y,z]=view([b.x,b.y,b.h/2]);
    if(z<-b.r||Math.abs(x)>z*W/(2*f)+b.r*2||Math.abs(y)>z*H/(2*f)+b.r*2+b.h||z>(flight?1450:490))continue;
-   show.push([b,Math.hypot(b.x-X,b.y-Y)])
+   if(terrain&&z>1){
+    const [sx,sy]=screen([x,y,z]),j=Math.floor(sx*BW/W)+Math.floor(sy*BH/H)*BW;
+    if(sx>=0&&sy>=0&&sx<W&&sy<H&&zbuf[j]>1/(z-1))continue
+   }
+   show.push([b,Math.sqrt(dist2),groundZ])
   }
   show.sort((a,b)=>b[1]-a[1]);
-  for(let [b,d] of show){
+  // Las sombras se proyectan sobre el suelo, incluidas las aceras, antes de dibujar las casas.
+  if(!flight){
+   for(const [b,d] of show){
+    if(d>shadowLimit)continue;
+    if(b.tree){
+     if(!b.shadow)b.shadow=Array.from({length:12},(_,k)=>{
+      const a=k*Math.PI/6;
+      return [b.x+b.h*(.45+.53*Math.cos(a)),b.y+b.h*(.25+.36*Math.sin(a)),0]
+     });
+     face(b.shadow,'#2d301d47')
+    }else{
+     for(let wall of b.faces){
+      if(!wall.wall)continue;
+      let [a,e]=wall.q;
+      if((e[0]-a[0])*.38-(e[1]-a[1])*.70>=0)continue;
+      wall.shadow??=[a,e,[e[0]+b.h*.70,e[1]+b.h*.38,0],[a[0]+b.h*.70,a[1]+b.h*.38,0]];
+      face(wall.shadow,'#39342e39')
+     }
+    }
+   }
+  }
+  for(let [b,d,alt] of show){
+   groundZ=alt;
    ctx.globalAlpha=clamp(1-(d-(flight?740:205))/(flight?660:280),0,1);if(!ctx.globalAlpha)continue;
    if(b.tree){
     let a=view([b.x,b.y,0]);if(a[2]<.65)continue;
@@ -151,40 +199,63 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    }
    for(let side of b.faces){
     let {q,col,l,h}=side,A=q[0],B=q[1];
-    if((side.wall||side.side)&&cross2(A,B,[X,Y])>=0)continue;
-    if(!side.wall&&!side.side&&Z<b.h-.05&&q.length!==4)continue;
-    if(!side.wall&&!side.side&&Z<b.h&&q.every(a=>a[2]===b.h))continue;
-    if(!face(q,col,d<90?.48:0)||!side.wall||l<1.6||d>176||flight&&Z>54)continue;
+    if((side.wall||side.side)&&((B[0]-A[0])*(Y-A[1])>=(B[1]-A[1])*(X-A[0])||flight&&d>wallLimit&&cam.z>125))continue;
+    if(!side.wall&&!side.side&&Z-groundZ<b.h-.05&&q.length!==4)continue;
+    if(!side.wall&&!side.side&&Z-groundZ<b.h&&q.every(a=>a[2]===b.h))continue;
+    if(!flight&&side.wall&&d<(level===2?80:36)&&level>0){
+     const depth=Math.max(1,view(A)[2]),base=mid+f*(Z*c-(depth-Z*s)*s/c)/depth;
+     const shade=ctx.createLinearGradient(0,base,0,base-f*h/depth);
+     const brick=parseInt(col.slice(1),16);
+     const dim=g=>'rgb('+[(brick>>16)*g,(brick>>8&255)*g,(brick&255)*g].map(Math.round).join(',')+')';
+     shade.addColorStop(0,dim(.72));shade.addColorStop(.23,dim(.94));shade.addColorStop(.82,col);shade.addColorStop(1,dim(.81));
+     col=shade
+    }
+    if(!face(q,col,d<edgeLimit?.48:0)||!side.wall||l<1.6||d>paneLimit||flight&&cam.z>54)continue;
     function pane(left,right,low,high,tint){
      let at=(t,z)=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,z];
      face([at(left,low),at(right,low),at(right,high),at(left,high)],tint)
     }
-    pane(0,1,0,.37,'#a79378');pane(0,1,h-.2,h,'#815439');
+    pane(0,1,0,.37,'#95816b');pane(0,1,h-.2,h,'#815439');
+    if(d<48&&level>0){
+     pane(0,1,h-.48,h-.2,'#48342e30');
+     pane(0,1,.37,.41,'#f6e5c4')
+    }
     let count=clamp(Math.round(l/(side.church?5:3.4)),1,18),floors=side.church||side.ind?1:clamp(Math.round(h/3.2),1,4);
     for(let n=0;n<count;n++)for(let fl=0;fl<floors;fl++){
      let t=(n+.5)/count,door=n===side.s%count&&fl===0,half=(door?.21:.162)/count,y0=fl*h/floors+(door?0:side.church?4.7:1.04),y1=fl*h/floors+Math.min(side.church?6.7:2.4,h/floors*.84);
-     if(d<48)pane(t-half-.09/l,t+half+.09/l,y0-.04,y1+.1,'#cfbda2');
+     if(d<trimLimit){
+      pane(t-half-.13/l,t+half+.12/l,y0-.04,y1+.12,'#e1cfb1');
+      if(level>0)pane(t-half-.06/l,t+half+.05/l,y0,y1+.07,'#806453')
+     }
      pane(t-half,t+half,y0,y1,door?(side.s%2?'#694735':'#37584e'):'#354d51');
+     if(level>0&&d<29){
+      if(door){
+       for(let j=0;j<4;j++)pane(t-half*.78+j*half*.43,t-half*.73+j*half*.43,.08,y1-.08,'#261e1b5c')
+      }else{
+       pane(t-half,t+half,y1-.19,y1,'#243635');
+       pane(t-half,t+half,y0,y0+.3,'#628384')
+      }
+     }
      if(d<46&&door){
       let base=y0+.12;
       pane(t-half*.85,t+half*.85,base,base+.14,'#48382e');pane(t-.017,t+.017,base,Math.max(base,y1-.15),'#4c4031');
       pane(t+half*.65,t+half*.83,.95,1.04,'#dec189')
      }
-     if(d<44&&!door){pane(t-.035/l,t+.035/l,y0,y1,'#deceaa');pane(t-half,t+half,y1-.42,y1-.36,'#deceaa');pane(t-half-.08/l,t+half+.08/l,y0-.08,y0,'#a87954');
+     if(d<frameLimit&&!door){pane(t-.035/l,t+.035/l,y0,y1,'#deceaa');pane(t-half,t+half,y1-.42,y1-.36,'#deceaa');pane(t-half-.08/l,t+half+.08/l,y0-.08,y0,'#a87954');
       if(!side.church&&side.s%3){pane(t-half*1.52,t-half*1.04,y0,y1,'#4e6960');pane(t+half*1.04,t+half*1.52,y0,y1,'#4e6960')}}
     }
    }
   }
   ctx.globalAlpha=1;
-  if(flight)aircraft(ctx,W,H,cam);
-  else{
+  if(flight&&!cam.orbit)aircraft(ctx,W,H,cam);else if(flight)return;
+  else if(level===2){
    let x=197;ctx.globalAlpha=.13;
    for(let j=0;j<2800;j++){x=x*16807%2147483647;let px=x%W;x=x*16807%2147483647;let py=(x%H)*.28+H*.72;
     if(py>mid-f*Math.tan(cam.tilt)){ctx.fillStyle=j%2?'#e8e4d7':'#4a4237';ctx.fillRect(px,py,1.6,.9)}
    }ctx.globalAlpha=1
   }
  }
- return {draw,ground:()=>ground.tile,update(w){ground=buildSurface(src,buildings,photo,w,flight)},dispose(){canvas.width=base.width=1;ground=null}}
+ return {draw,relief,ground:()=>ground.tile,update(w){ground=buildSurface(src,buildings,photo,w,flight)},dispose(reset=true){if(reset)canvas.width=1;base.width=1;ground=null}}
 }
 
 // Avioneta de ala alta, cámara de seguimiento. Ejes locales de alabeo y cabeceo.
@@ -226,13 +297,33 @@ function aircraft(ctx,W,H,cam){
 // El arbolado es una interpretación de las manchas verdes de la ortofoto. Nunca se usa como inventario.
 function grove(surface,src){
  const out=[],pix=surface.pixels;
+ // Índice de tramos cercanos para excluir las calzadas del arbolado.
+ const cells=new Map(),cell=x=>Math.floor(x/32);
+ for(const p of src.roads)for(let k=1;k<p.length;k++){
+  const [x,y]=p[k-1],u=p[k][0]-x,v=p[k][1]-y,len=u*u+v*v;
+  if(len<.1)continue;
+  const segment={x,y,u,v,len};
+  for(let ix=cell(Math.min(x,x+u)-4);ix<=cell(Math.max(x,x+u)+4);ix++)
+  for(let iy=cell(Math.min(y,y+v)-4);iy<=cell(Math.max(y,y+v)+4);iy++){
+   const key=ix+iy*2048;
+   if(!cells.has(key))cells.set(key,[]);
+   cells.get(key).push(segment)
+  }
+ }
+ function onRoad(X,Y){
+  const segs=cells.get(cell(X)+2048*cell(Y));
+  return segs?.some(({x,y,u,v,len})=>{
+   const t=clamp(((X-x)*u+(Y-y)*v)/len,0,1);
+   return (X-x-t*u)**2+(Y-y-t*v)**2<3.6**2
+  })
+ }
  const isLeaf=v=>{let r=v&255,g=(v>>8)&255,b=(v>>16)&255;return g<133&&g>34&&g-r>2&&g-b>8&&b<r+6};
  let seed=783;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
  for(let iy=685;iy<1363;iy+=5)for(let ix=685;ix<1363;ix+=5){
   const u=ix+Math.floor(rand()*3),v=iy+Math.floor(rand()*3),j=v*2048+u;
   if(!isLeaf(pix[j])||isLeaf(pix[j+7])&&isLeaf(pix[j-7])||![1,-1,2048,-2048].some(a=>isLeaf(pix[j+a])))continue;
   const x=(u-1024)*3400/2048,y=(v-1024)*3400/2048;
-  if(Math.hypot(x,y)>570||nearWay(src.roads,x,y).dist<3.6)continue;
+  if(Math.hypot(x,y)>570||onRoad(x,y))continue;
   out.push({tree:true,x,y,h:3.3+rand()*3.8,r:3,n:Math.floor(rand()*6)})
  }
  return out
@@ -261,7 +352,13 @@ function pathDetail(src,x,y){
    let w=/carretera/.test(p.kind)?3.35:2.55;
    const point=(d,t)=>[a[0]+(v*d+u*t)/l,a[1]+(-u*d+v*t)/l,0];
    const band=(m,k,start=-.25,end=l+.25)=>[point(m,start),point(k,start),point(k,end),point(m,end)];
-   ways.push({side:band(-w-1.08,w+1.08),lane:band(-w,w),edge:[band(-w,-w+.14),band(w-.14,w)],mark:l>4&&w>3?band(-.07,.07,l*.32,l*.68):null})
+   const seams=[],drains=[band(-w+.14,-w+.29),band(w-.29,w-.14)];
+   // Juntas de la acera ancladas al eje de calle.
+   for(let t=0;t<l;t+=2.2){
+    if(Math.abs(x-a[0]-u*t/l)>32||Math.abs(y-a[1]-v*t/l)>32)continue;
+    seams.push(band(-w-1.08,-w,t,t+.025),band(w,w+1.08,t,t+.025))
+   }
+   ways.push({seams,drains,side:band(-w-1.08,w+1.08),lane:band(-w,w),edge:[band(-w,-w+.14),band(w-.14,w)],mark:l>4&&w>3?band(-.07,.07,l*.32,l*.68):null})
   }
  }
  return ways

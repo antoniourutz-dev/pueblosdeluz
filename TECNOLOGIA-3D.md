@@ -1,0 +1,62 @@
+# Pueblos de Luz · Realismo y fluidez
+
+## Decisión de arquitectura
+
+Mantener la visita ligera en los 63 núcleos y probar **Three.js con 3D Tiles** en un corredor piloto. El objetivo es descender desde la avioneta hasta una calle sin cambiar de visor. La cámara, la posición, el periodo y la ficha histórica deben sobrevivir al cambio de escala. El piloto propuesto empieza en la plaza de Entrerríos, continúa en el entorno de Vegaviana y usa la presa de Cíjara para comprobar pendientes, láminas de agua y visibilidad.
+
+La versión actual dibuja la escena en Canvas 2D con proyección 3D en JavaScript. Procesa entornos locales y cambia de lugar por paradas. Las rutas todavía requieren saltos entre escenas. Esta decisión sobre el futuro motor es una recomendación de ingeniería. En el navegador de las pruebas no se pudo obtener un contexto WebGL 2 ni un adaptador WebGPU. Los resultados siguientes corresponden exclusivamente a la vía por CPU.
+
+## Qué se ha medido
+
+Tres pasadas por versión en Chrome remoto con lienzo de 1172 × 592 píxeles CSS. Cada escena comienza con diez fotogramas de calentamiento y registra sesenta intervalos de requestAnimationFrame. En vuelo la cámara recorre un arco a 235 m de altura relativa y 360 m del centro, con la mirada hacia el pueblo. En tierra gira desde una vía cercana al centro a 1,68 m. Se usa la misma secuencia angular y el mismo número de volúmenes en cada comparación.
+
+| Escena | Volúmenes | FPS iniciales, tres pasadas | FPS automáticos, tres pasadas | Medianas de FPS | Dibujo p95 en ms, antes y después |
+|---|---:|---|---|---|---|
+| Vegaviana en vuelo | 673 | 27,5 / 18,8 / 16,8 | 30,0 / 25,9 / 35,3 | 18,8 → 30,0 | 47,6 → 24,2 |
+| Entrerríos en vuelo | 543 | 25,9 / 21,2 / 25,5 | 34,6 / 31,9 / 36,0 | 25,5 → 34,6 | 36,1 → 24,8 |
+| Cíjara en vuelo | 30 | 39,1 / 36,4 / 37,9 | 46,8 / 56,3 / 55,4 | 37,9 → 55,4 | 25,7 → 13,6 |
+| Vegaviana a pie | 673 | 55,4 / 31,3 / 37,9 | 41,4 / 49,3 / 37,9 | 37,9 → 41,4 | 14,1 → 12,3 |
+| Entrerríos a pie | 543 | 43,4 / 35,3 / 36,4 | 40,0 / 37,9 / 40,0 | 36,4 → 40,0 | 10,8 → 9,3 |
+
+Cada cifra de p95 es la mediana de los tres percentiles 95 del tiempo síncrono de dibujo. El tiempo total entre fotogramas incluye otros costes del navegador. La prueba aísla el motor y deja fuera la descarga inicial, los instrumentos, la interacción y las colisiones. El navegador tuvo carga variable. En particular una pasada de Vegaviana quedó por debajo de 30 fps. No hay medición en terminales móviles físicos, Safari o equipos con GPU ni una comparación cronometrada de los motores propuestos. En la visita completa el indicador local permite comprobar la fluidez real al desplazarse, sin enviar mediciones.
+
+### Repetir el ensayo
+
+Desde la raíz, ejecutar `node scripts/check.mjs` y `python3 -m http.server 8000`. Abrir [la prueba](http://localhost:8000/scripts/prueba-3d.html) en primer plano y revisar las tres pasadas con las imágenes del PNOA cargadas. Para comparar con detalle fijo, abrir [la misma prueba con detalle máximo](http://localhost:8000/scripts/prueba-3d.html#alta) y recargar. Los datos se consultan en vivo y pueden cambiar. El punto de referencia inicial era el motor local anterior al ajuste de calidad con el relieve incorporado. El modo de detalle fijo del código actual conserva las otras mejoras y no replica esa versión.
+
+## Qué cambia en el visor
+
+- Regula el muestreo del terreno y la distancia a la que se dibujan las ventanas. Al detenerse se recupera el detalle. El visitante puede elegir **Automática**, **Priorizar fluidez** o **Máximo detalle**.
+- El vuelo usa una malla de 49 × 49 vértices en movimiento con los perfiles ligeros a partir de 105 m. En reposo, a baja altura y en detalle máximo usa 97 × 97. La malla procede de curvas de nivel de la BTN donde se dispone de suficientes cotas. En las zonas sin ellas se indica la base plana.
+- Las ventanas de medición duran unos 900 ms. El visor reduce un nivel si baja de 29 fps y sube después de dos ventanas consecutivas por encima de 48 fps. La carta del minimapa se conserva al girar y la vegetación se comprueba con un índice de tramos viarios.
+- La vista de calle incorpora sombras, juntas de acera, detalles de puertas y cambios de luz sobre las fachadas. Son interpretaciones. Las ortofotos históricas se muestran sin el relieve, las fachadas ni las redes actuales.
+
+## Elección del siguiente motor
+
+| Opción | Qué aporta en este proyecto | Qué comprobar antes de ampliarla |
+|---|---|---|
+| Three.js + 3DTilesRendererJS | Un mismo espacio para vuelo, paseo, casas singulares y carga por zonas. Materiales físicos, instancias y modelos glTF. | Transformar las coordenadas al origen local, cambiarlo sin saltos, mantener colisiones y compatibilidad gráfica. Primera opción para el piloto. |
+| CesiumJS | Gestión geográfica de terreno y grandes conjuntos de teselas con control de memoria y error visual en pantalla. | Compararlo en un corredor completo si prima el vuelo regional. Medir también la experiencia a la altura de una persona. |
+| MapLibre GL JS | Relieve y capas del atlas temático. | Útil en el mapa de regadíos. El paseo exige trabajo adicional de cámara, colisiones y detalle arquitectónico. |
+| Canvas actual | Acceso inmediato en equipos sin aceleración y continuidad del contenido ya disponible. | Conservarlo como alternativa ligera durante la migración. La proyección por CPU limita las escenas extensas. |
+
+Probar primero WebGL 2 en GPU y habilitar WebGPU de forma progresiva únicamente si inicializa el adaptador y supera las pruebas con los mismos modelos. El navegador de ensayo exponía la API WebGPU pero devolvía un adaptador nulo. Evitar cargar dos motores completos a la vez. Ante un fallo de inicialización o pérdida del contexto, conservar la localización, el rumbo y la fecha para volver al modo ligero.
+
+## Cómo conseguir fidelidad
+
+1. **Territorio.** Preparar teselas de relieve con MDT02 de CNIG donde exista cobertura. Guardar la resolución, referencia vertical y fecha de cada hoja. Comprobar las cotas de los embalses con datos de las confederaciones. Una interpolación sobre agua no determina el nivel histórico. Proyectar el PNOA y las redes según su fecha y distinguir canal, acequia, drenaje y tramo enterrado.
+2. **Pueblo actual.** Contrastar las huellas BTN con las partes del edificio de Catastro INSPIRE y las alturas LiDAR. Revisar patios, medianeras y torres con fuentes de campo. Modelar aparte iglesias, escuelas, cooperativas, azudes y esclusas. A distancia, usar geometría simplificada y vegetación por instancias.
+3. **Calle histórica.** Enlazar cada elemento con plano, fotografía o testimonio, fecha y grado de certeza. Separar lo construido de lo proyectado. Probar las texturas de cal, teja, granito y madera con iluminación física sobre modelos glTF/GLB. Conservar mallas sencillas para colisiones y texturas comprimidas KTX2. Reservar la fotogrametría para lugares con capturas autorizadas, incluyendo fachadas y laterales.
+4. **Distribución.** Empaquetar por zona, escala y periodo en 3D Tiles. Precargar en la dirección del vuelo, cancelar peticiones obsoletas, reutilizar la última tesela completa y liberar los modelos lejanos. Servir desde Vercel la interfaz y desde un espacio exclusivo de Lexikoa las copias autorizadas que necesiten almacenamiento. Esta versión no añade objetos ni modifica permisos en Supabase.
+
+## Criterios propuestos para ampliar el piloto
+
+- Medir en Safari de iPhone, Chrome de Android de gama media y escritorio con gráfica integrada, con y sin caché, tanto al volar como al descender y caminar. Registrar tiempos hasta la primera escena, consumo de memoria, caídas de calidad y pausas durante cinco minutos por recorrido.
+- Buscar una mediana de 60 fps en escritorio y de 30 fps en móvil. Comprobar que el percentil 95 del intervalo completo no supere 25 y 50 ms respectivamente. Probar conexión limitada, pérdida de red, giro de pantalla y recuperación del contexto.
+- Revisar el mismo plano con referencias históricas y actuales. No extender el piloto si las casas cambian de posición entre niveles, si los embalses presentan pendientes artificiales o si aparecen elementos anacrónicos.
+
+## Documentación técnica
+
+- [Three.js y sus alternativas de renderizado](https://threejs.org/docs/pages/WebGPURenderer.html), [compatibilidad WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API), [instancias](https://threejs.org/docs/pages/InstancedMesh.html), [glTF](https://threejs.org/docs/pages/GLTFLoader.html), [KTX2](https://threejs.org/docs/pages/KTX2Loader.html) y [materiales físicos](https://threejs.org/docs/pages/MeshStandardMaterial.html).
+- [Estándar 3D Tiles de OGC](https://www.ogc.org/standards/3DTiles/), [3DTilesRendererJS de NASA-AMMOS](https://github.com/NASA-AMMOS/3DTilesRendererJS), [Cesium3DTileset](https://cesium.com/learn/cesiumjs/ref-doc/Cesium3DTileset.html) y [relieve en MapLibre](https://maplibre.org/maplibre-gl-js/docs/examples/3d-terrain/).
+- [Modelos digitales de elevaciones del CNIG](https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones) y [cartografía de edificios de Catastro INSPIRE](https://www.catastro.hacienda.gob.es/webinspire/).

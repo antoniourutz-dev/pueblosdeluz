@@ -117,7 +117,7 @@ function decodeTile(bytes,tx,ty,scale,radius=670,names=null){
  if(!['building','transportation','water','waterway','landuse','landcover','contour'].includes(name))continue;
  let ext=one(L,5)||4096,keys=L.filter(v=>v[0]===3).map(v=>dec.decode(v[1])),vals=L.filter(v=>v[0]===4).map(v=>{let [a,b]=fields(v[1]).all()[0]||[];if(a===1)return dec.decode(b);if(a===2||a===3){let dv=new DataView(b.buffer,b.byteOffset,b.byteLength);return a===2?dv.getFloat32(0,true):dv.getFloat64(0,true)}return b});
  for(let [id,feature] of L){if(id!==2)continue;let F=fields(feature).all(),tags=fields(one(F,2)||[]).nums(),attr={};for(let k=0;k<tags.length;k+=2)attr[keys[tags[k]]]=vals[tags[k+1]];
- 
+
  let geo=fields(one(F,4)||[]).nums(),x=0,y=0,p=[],zz=v=>(v>>>1)^-(v&1);
  function push(){if(p.length>1&&(p.some(([u,v])=>Math.abs(u)<radius&&Math.abs(v)<radius)||name==='water'||name==='waterway')){
  if(name==='building'&&p.length>=3){let h=Math.max(2,Math.min(80,+attr.render_height||+attr.height||4));polys.push({p,h:raw.includes('edi_rel')?9:attr.n_plantas?Math.max(3,Math.min(18,+attr.n_plantas*3.15)):raw.includes('ins_ind')?5.8:h,z:0,title:attr.nombre,kind:raw,c:h>7?'#b56850':'#d18b62'})}

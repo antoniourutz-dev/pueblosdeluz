@@ -1,0 +1,96 @@
+// Modelo local aproximado de elevaciones, anclado a las curvas BTN 0201 del IGN.
+// Solo se aplica a la escena contemporánea. Las ortofotos históricas no se deforman con la topografía de hoy.
+function generarRelieve(src){
+ const N=97,half=1700,step=2*half/(N-1),len=N*N,fix=new Float32Array(len),hits=new Uint16Array(len);
+ let samples=new Set(),a=new Float32Array(len),b=new Float32Array(len),sum=0,n=0;
+ for(const {p,attr} of src.relief||[]){
+  const h=Number(attr.cota_0201);if(!Number.isFinite(h)||h<10||h>2600)continue;
+  for(let k=1;k<p.length;k++){
+   let [x,y]=p[k-1],du=p[k][0]-x,dv=p[k][1]-y,steps=Math.max(1,Math.ceil(Math.hypot(du,dv)/19));
+   for(let j=0;j<=steps;j++){
+    let u=Math.round((x+du*j/steps+half)/step),v=Math.round((y+dv*j/steps+half)/step);if(u<0||u>=N||v<0||v>=N)continue;
+    let pos=u+N*v;fix[pos]+=h;hits[pos]++;samples.add(h)
+   }
+  }
+ }
+ if(samples.size<2)return null;
+ for(let j=0;j<len;j++)if(hits[j]){fix[j]/=hits[j];sum+=fix[j];n++}
+ if(n<15)return null;
+ // Extensión desde las celdas que tienen cota, seguida de una relajación laplaciana con anclaje.
+ let queue=new Int32Array(len),last=0;
+ for(let j=0;j<len;j++)if(hits[j]){a[j]=fix[j];queue[last++]=j}
+ for(let k=0;k<last;k++){
+  const t=queue[k],x=t%N;
+  for(const z of [x?t-1:-1,x<N-1?t+1:-1,t-N,t+N])if(z>=0&&z<len&&!a[z]){a[z]=a[t];queue[last++]=z}
+ }
+ for(let turn=0;turn<90;turn++){
+  for(let j=0;j<len;j++){
+   let u=j%N,val=(a[u?j-1:j]+a[u<N-1?j+1:j]+a[j<N?j:j-N]+a[j>=len-N?j:j+N])*.25;
+   b[j]=hits[j]?(val+fix[j]*3)*.25:val
+  }
+  let tmp=a;a=b;b=tmp
+ }
+ // Las superficies de agua extensas se aplanan para que la interpolación de las orillas no genere lomas sobre el embalse.
+ const lakes=src.water.filter(w=>!w.line&&w.kind.includes('embalse'));
+ if(lakes.length){
+  let levels=[],inside=[];
+  for(let j=0;j<len;j++){
+   let x=(j%N)*step-half,y=Math.floor(j/N)*step-half;
+   if(lakes.some(lake=>inShape(lake.p,x,y))){inside.push(j);levels.push(a[j])}
+  }
+  levels.sort((a,b)=>a-b);for(let j of inside)a[j]=levels[Math.floor(levels.length*.35)]
+ }
+ const avg=sum/n;
+ for(let j=0;j<len;j++)a[j]-=avg;
+ const height=(x,y)=>{
+  let u=clamp((x+half)/step,0,N-1.00001),v=clamp((y+half)/step,0,N-1.00001),idx=Math.floor(u)+Math.floor(v)*N;
+  u-=Math.floor(u);v-=Math.floor(v);
+  return (a[idx]*(1-u)+a[idx+1]*u)*(1-v)+(a[idx+N]*(1-u)+a[idx+N+1]*u)*v
+ };
+ let points=[];
+ for(let j=0;j<len;j++){
+  const v=(j/N)|0,u=j%N;
+  points.push([u*step-half,v*step-half,a[j],u*2047/(N-1),v*2047/(N-1)])
+ }
+ // Las dos mallas comparten vértices. La ligera es para el movimiento.
+ const light=points.filter((_,k)=>k%N%2===0&&Math.floor(k/N)%2===0);
+ return {height,points,N,avg,light:{points:light,N:1+(N-1)/2}}
+}
+// Rasterización de la malla con textura corregida en perspectiva y búfer de profundidad.
+function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal){
+ const w=buf.width,h=buf.height,px=new Uint32Array(buf.data.buffer),kx=w/W,ky=h/H;
+ const projected=model.projected??=model.points.map(()=>new Float64Array(6));
+ for(let k=0;k<projected.length;k++){
+  const p=model.points[k],q=view(p),s=screen(q),d=q[2],r=projected[k];
+  r[0]=s[0]*kx;r[1]=s[1]*ky;r[2]=d;r[3]=1/d;r[4]=p[3]/d;r[5]=p[4]/d
+ }
+ zbuf.fill(0);
+ let start=clamp(Math.round(h/2-focal*Math.tan(tilt)*ky),0,h);
+ px.fill(0xffc7e0e2,start*w);px.fill(0,0,start*w);
+ function triangle(A,B,C){
+  if(A[2]<1||B[2]<1||C[2]<1)return;
+  let left=Math.max(0,Math.ceil(Math.min(A[0],B[0],C[0]))),right=Math.min(w-1,Math.floor(Math.max(A[0],B[0],C[0])));
+  let top=Math.max(0,Math.ceil(Math.min(A[1],B[1],C[1]))),bot=Math.min(h-1,Math.floor(Math.max(A[1],B[1],C[1])));
+  if(right<left||bot<top)return;
+  let den=cross2(A,B,C);if(Math.abs(den)<.002)return;
+  let dx=(B[1]-C[1])/den,dy=(C[1]-A[1])/den;
+  for(let y=top;y<=bot;y++){
+   let u=((B[1]-C[1])*(left-C[0])+(C[0]-B[0])*(y-C[1]))/den;
+   let v=((C[1]-A[1])*(left-C[0])+(A[0]-C[0])*(y-C[1]))/den;
+   for(let x=left,j=left+y*w;x<=right;x++,j++,u+=dx,v+=dy){
+    const t=1-u-v;if(u<-.00001||v<-.00001||t<-.00001)continue;
+    const inv=A[3]*u+B[3]*v+C[3]*t;if(inv<=zbuf[j])continue;
+    const z=1/inv;
+    let tx=(A[4]*u+B[4]*v+C[4]*t)*z,ty=(A[5]*u+B[5]*v+C[5]*t)*z;
+    let val=tex[((ty|0)<<11)+(tx|0)];
+    if(z>610){let fade=Math.min(1,(z-610)/1050),l=1-fade;val=0xff000000|((val&255)*l+226*fade)|(((val>>8&255)*l+224*fade)<<8)|(((val>>16&255)*l+199*fade)<<16)}
+    px[j]=val;zbuf[j]=inv
+   }
+  }
+ }
+ const N=model.N;
+ for(let j=0;j<N*(N-1);j++)if(j%N<N-1){
+  const A=projected[j],B=projected[j+1],C=projected[j+N],D=projected[j+N+1];
+  triangle(A,B,D);triangle(A,D,C)
+ }
+}

@@ -91,6 +91,9 @@ const personas=[
 [10,'Juan García Rabazo y Manuel Lobo Escudero','1969 · Balboa','Presidente y secretario de la cooperativa Nuestra Señora de las Nieves, fundada el 28 de noviembre. Manuel Lobo aparece también entre los primeros pobladores.',1],
 [11,'La familia de José Manuel Jerez Linde','Granada · Puebla de la Calzada · Lobón','El cronista reconstruye los desplazamientos de sus abuelos maternos y sus ocho hijos antes de conseguir casa y parcela.',0],
 [13,'Eugenio Bernal Gamero','1967 · Carmonita','El guarda del INC se trasladó con su familia desde El Pajonal. Según Aquilino Noriega, residían allí años antes de la llegada de los colonos.',1],
+[44,'Los primeros albañiles de Vegaviana','1955 · Trabajo y vivienda',pueblos[44].familias,pueblos[44].fuentes.length-1],
+[45,'Las familias de las estancias','Granadilla · Alagón del Río',pueblos[45].familias,pueblos[45].fuentes.length-1],
+[60,'Indalecio','Talavera la Vieja · Rosalejo',pueblos[60].familias,pueblos[60].fuentes.length-2],
 ...testimonios.map(([i,n,t,p])=>[i,n,t,p,-2])];
 function listaPersonas(q=''){
  let matches=personas.filter(([i,n,t,p])=>norm([pueblos[i].name,n,t,p].join(' ')).includes(norm(q.trim())));

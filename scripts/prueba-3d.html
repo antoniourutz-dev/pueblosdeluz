@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>Control de fluidez · Pueblos de Luz</title>
+<h2>Prueba de dibujo a 1172 × 592 · calidad automática</h2><pre id="result"></pre><canvas id="bench" style="width:1172px;height:592px"></canvas>
+<script src="../dist/pueblos.js"></script><script src="../dist/red.js"></script><script src="../dist/atlas.js"></script><script src="../dist/modelo.js"></script><script src="../dist/relieve.js"></script><script src="../dist/motor.js"></script><script src="../dist/visita.js"></script>
+<script>
+const log=t=>document.getElementById('result').textContent+=t+'\n';
+log('WebGL2 '+!!document.createElement('canvas').getContext('webgl2')+' · WebGPU API '+!!navigator.gpu);
+if(navigator.gpu)navigator.gpu.requestAdapter().then(a=>log('Adaptador WebGPU '+!!a)).catch(()=>log('WebGPU no disponible'));
+const frame=()=>new Promise(requestAnimationFrame);
+async function run(){
+ for(let pass=0;pass<3;pass++){log("Pasada "+(pass+1));
+ const canvas=document.getElementById('bench');
+ for(let i of [44,14,63]){
+ let start=performance.now();
+ const data=await terrain(i,new AbortController().signal),src=data.src;
+ const b=meshTown(src),road=nearWay(src.roads,0,0,true);log(lugares[i].name+' · '+b.length+' cuerpos · PNOA '+!!data.photo+' · '+Math.round(performance.now()-start)+' ms datos');
+ for(let flight of (i===63?[true]:[true,false])){
+ let t=performance.now();
+ const eng=createScene(canvas,src,b,data.photo,true,flight),setup=performance.now()-t;
+ const ctl=typeof controlCalidad==='function'?controlCalidad('auto',flight):null;
+ let times=[],deltas=[],prev;
+ for(let j=-10;j<60;j++){
+  const ts=await frame();let a=j*.005;
+  if(j>=0)deltas.push(ts-prev);
+  if(ctl)ctl.sample(prev?ts-prev:0);prev=ts;
+  let c=flight?{x:Math.sin(a)*360,y:Math.cos(a)*360,z:235,yaw:-a,tilt:.58,relief:true,orbit:true}:{x:road.x,y:road.y,z:1.68,yaw:road.yaw+a,tilt:.035};
+  let st=performance.now();
+  eng.draw({...c,quality:location.hash==='#alta'?2:(ctl?.choose(true)??2),motion:true});if(j>=0)times.push(performance.now()-st)
+ }
+ times.sort((a,b)=>a-b);let avg=deltas.reduce((v,s)=>v+s,0)/deltas.length;
+ log((flight?'Vuelo':'A pie')+' · inicial '+setup.toFixed(1)+' ms · mediana '+times[29].toFixed(1)+' ms · p95 '+times[56].toFixed(1)+' ms · '+(1000/avg).toFixed(1)+' fps · relieve '+!!eng.relief);
+ eng.dispose()
+ }
+ }
+ }
+ log('Ensayo terminado')
+}
+run().catch(e=>log(e.stack))
+</script>

@@ -1,9 +1,12 @@
-function visitPage(i,flight){
+function visitPage(i,flight,ruta=null){
+ const suffix=ruta?'/r'+ruta.id:'';
  const d=lugares[i],r=d.tipo?'obra/'+red.indexOf(d):'pueblo/'+i;
  return wrap(`<div class="sectionhead compact vhead"><h1>${d.name}</h1>${btn(r,'Abrir ficha','book','bare')}</div>
  <div class="toolbar tripnav"><select id="where" aria-label="Destino de la visita">${destino(i)}</select>
- ${btn('visita/'+i,'A pie','people',flight?'outline':'solid')}${btn('vuelo/'+i,'Avioneta','cube',flight?'solid':'outline')}
- ${btn('atlas/'+i,'Mapa','map','bare')}${btn('vuelos/'+i,'Ortofotos','layers','bare')}${d.tipo?'':btn('3d/'+i,modelos[i]?'Maqueta':'Vista orbital','cube','bare')}</div>
+ ${btn('visita/'+i+suffix,'A pie','people',flight?'outline':'solid')}${btn('vuelo/'+i+suffix,'Avioneta','cube',flight?'solid':'outline')}
+ ${btn('atlas/'+i,'Mapa','map','bare')}${btn('vuelos/'+i,'Ortofotos','layers','bare')}${d.tipo?'':btn('3d/'+i,modelos[i]?'Maqueta':'Vista orbital','cube','bare')}${btn('rutas','Rutas','map','bare')}</div>
+ ${guia(i,ruta,flight)}
+ ${flight?`<div class="flytime" aria-label="Fecha del paisaje"><button data-era="-1" aria-pressed="true">Actual</button>${series.map(([year,name],n)=>`<button data-era="${n}" title="${name}" aria-pressed="false">${year}</button>`).join('')}</div>`:''}
  <div id="explore" class="explore"><canvas id="pov" tabindex="0" aria-label="${flight?'Vuelo con avioneta':'Recorrido en primera persona'}. Usa las flechas o los mandos de pantalla."></canvas>
  <div class="hud"><b id="callout">${flight?'Avioneta':'A pie'} · ${d.name}</b><span id="instrument"></span></div>
  <button id="enlarge" title="Ampliar la visita" aria-label="Alternar pantalla completa">⛶</button>
@@ -12,11 +15,31 @@ function visitPage(i,flight){
  <div class="pilot">${flight?'<button id="start">Volar</button><button id="orbit">Dar una vuelta</button>':'<button id="walk">Caminar</button>'}<button id="origin">Centrar</button></div>
  <div id="busy" role="status">Cargando edificios y vías…</div>
  <div class="flightcredit">© IGN · BTN y PNOA · CC BY 4.0 scne.es</div></div>
- <div class="tripinfo"><label><input id="showwater" type="checkbox" checked> Resaltar el agua</label><span id="report" role="status"></span></div>
- <div class="columns"><div><h2>${flight?'Pilota la avioneta':'Pasea por las calles'}</h2><p>${flight?'Pulsa Volar para avanzar. Gira a izquierda o derecha con las flechas y cambia la altura con ↑ y ↓. Con + y − regulas la velocidad. Dar una vuelta activa el vuelo circular con la cámara dirigida al centro.':'Usa ↑ y ↓ para caminar y ← y → para girar. Con W, A, S y D puedes avanzar, desplazarte de lado y retroceder. Si pulsas Caminar, avanzarás hasta que pares o encuentres una fachada.'} Arrastra para mirar. Toca el plano para cambiar de posición.</p><div id="stops" class="actions"></div></div>
- <div><h2>${d.zona}</h2><p>${d.texto||d.arquitectura}</p><small>Vista del entorno actual sobre una base plana. Fachadas, cubiertas, alturas y vegetación aproximadas. El color azul destaca trazados de agua de la cartografía actual, que incluye obras de distintas épocas.</small>
+ <div class="tripinfo">${flight?'<label id="heightControl" hidden><input id="terrain" type="checkbox" checked> Relieve estimado</label>':''}<label><input id="showwater" type="checkbox" checked> Resaltar el agua</label><label class="perfil">Calidad <select id="fidelity" aria-label="Calidad de imagen"><option value="auto">Automática</option><option value="fast">Priorizar fluidez</option><option value="fine">Máximo detalle</option></select></label><span id="report" role="status"></span><span id="meter" aria-live="off" title="Fotogramas por segundo mientras te mueves"></span></div>
+ <div class="columns"><div><h2>${flight?'Pilota la avioneta':'Pasea por las calles'}</h2><p>${flight?'Elige una fecha para ver la misma zona en distintos vuelos del IGN. Pulsa Volar para avanzar. Gira a izquierda o derecha con las flechas y cambia la altura con ↑ y ↓. Con + y − regulas la velocidad. Dar una vuelta activa el vuelo circular con la cámara dirigida al centro.':'Usa ↑ y ↓ para caminar y ← y → para girar. Con W, A, S y D puedes avanzar, desplazarte de lado y retroceder. Si pulsas Caminar, avanzarás hasta que pares o encuentres una fachada.'} Arrastra para mirar. Toca el plano para cambiar de posición. Con calidad automática recuperas el detalle al detenerte.</p><div id="stops" class="actions"></div></div>
+ <div><h2>${d.zona}</h2><p>${d.texto||d.arquitectura}</p><small>${flight?'En el vuelo actual, el relieve se interpola a partir de las curvas de nivel del IGN cuando hay suficientes cotas. Las imágenes históricas se muestran sobre un plano.':'Paseo sobre una base plana.'} Fachadas, cubiertas, alturas y vegetación aproximadas. El color azul destaca trazados de agua de la cartografía actual, que incluye obras de distintas épocas.</small>
  ${refs('ign',d.tipo?refObra(d):d.fuentes.slice(0,1))}</div></div>
  ${obrasDe(d)}`)
+}
+// La calidad se mantiene durante la sesión. Las medidas permanecen en el dispositivo.
+let perfilVisita='auto';
+function controlCalidad(mode,flight){
+ let level=flight?0:1,elapsed=0,frames=0,good=0;
+ const choose=moving=>mode==='fine'||!moving?2:mode==='fast'?0:level;
+ function sample(ms){
+  if(!(ms>0)||ms>500){elapsed=frames=good=0;return null}
+  elapsed+=ms;frames++;
+  if(elapsed<900)return null;
+  let fps=1000*frames/elapsed;elapsed=frames=0;
+  if(mode==='auto'){
+   // Dos ventanas estables antes de subir. Bajada inmediata si caen los fotogramas.
+   if(fps<29){level=Math.max(0,level-1);good=0}
+   else if(fps>48){if(++good>=2){level=Math.min(2,level+1);good=0}}
+   else good=0
+  }
+  return Math.round(fps)
+ }
+ return {choose,sample}
 }
 const cacheViajes=new Map();
 async function terrain(i,signal){
@@ -32,13 +55,25 @@ async function terrain(i,signal){
  let map=await actuales(i,signal,950,true);map.ign=true;
  if(!map.tiles||!map.polys.length&&!d.tipo){let alternative=await actuales(i,signal,950);if(alternative.polys.length>map.polys.length||!map.tiles)map=alternative}
  const data={src:map,photo:await aerial};
- if(!signal.aborted&&!map.partial&&map.tiles&&data.photo){if(cacheViajes.size>=3)cacheViajes.delete(cacheViajes.keys().next().value);cacheViajes.set(i,data)}
+ if(!signal.aborted&&!map.partial&&map.tiles&&data.photo){if(cacheViajes.size>=(matchMedia('(max-width: 720px)').matches?1:3))cacheViajes.delete(cacheViajes.keys().next().value);cacheViajes.set(i,data)}
  return data
 }
+let epocaRuta=null;
 function setupVisit(i,flight){
+ const routeInfo=rutaActual(i);
+ if(!routeInfo||epocaRuta?.ruta!==routeInfo.id)epocaRuta=null;
+ if($('#stages'))$('#stages').onchange=e=>location.hash=e.target.value;
  const site=lugares[i],canvas=$('#pov'),panel=$('#explore'),busy=$('#busy'),report=$('#report'),keys=new Set(),radar=$('#radar'),ctl=new AbortController();
  let alive=true,engine=null,task=0,raf=0,prev=0,src,bodies,drag,auto=false,orbit=false,vel=33,ring=0,cam,home,dirty=true,lastRead=0,angle=0;
+ let historic=false,changeId=0,currentScene=null;
  const water=$('#showwater'),speed=flight?$('#start'):$('#walk');
+ const fidelity=$('#fidelity'),meter=$('#meter');
+ let quality=controlCalidad(perfilVisita,flight);
+ fidelity.value=perfilVisita;
+ fidelity.onchange=()=>{
+  perfilVisita=fidelity.value;quality=controlCalidad(perfilVisita,flight);
+  meter.textContent='';refresh()
+ };
  const go=(x,y)=>{let way=nearWay(src.roads,x,y,true);if(way.dist>120)way=nearWay(src.roads,x,y);return way.dist<200?way:{x,y,yaw:0,title:''}};
  function blocked(x,y){
   return bodies.some(b=>Math.abs(x-b.x)<b.r+.2&&Math.abs(y-b.y)<b.r+.2&&inShape(b.p,x,y))
@@ -71,23 +106,38 @@ function setupVisit(i,flight){
   angle=0;lastRead=-500;refresh()
  }
  function refresh(){dirty=true;if(alive&&engine&&!raf)raf=requestAnimationFrame(tick)}
+ // Conserva una carta más grande que la ventana a pie. En vuelo solo cambia el indicador.
+ const chart=document.createElement('canvas'),chartCtx=chart.getContext('2d');
+ chart.width=chart.height=flight?320:512;
+ let lastTile=null,cx=0,cy=0;
  function instruments(){
   const m=radar.getContext('2d'),size=flight?2020:450,scale=320/size,mx=flight?0:cam.x,my=flight?0:cam.y;
-  m.save();m.clearRect(0,0,320,320);m.translate(160,160);m.scale(scale,scale);m.translate(-mx,-my);
-  m.drawImage(engine.ground(),-1700,-1700,3400,3400);
-  m.strokeStyle='#fffae7bc';m.lineWidth=1.5/scale;
-  for(const p of src.roads){m.beginPath();p.forEach(([a,b],j)=>m[j?'lineTo':'moveTo'](a,b));m.stroke()}
-  if(water.checked)for(const w of src.water)if(w.line&&!w.buried){m.lineWidth=3.8/scale;m.strokeStyle=w.kind.includes('presa')?'#ffd788':'#53e5ff';m.beginPath();w.p.forEach(([a,b],j)=>m[j?'lineTo':'moveTo'](a,b));m.stroke()}
+  const tile=engine.ground(),half=chart.width/2;
+  if(lastTile!==tile||Math.max(Math.abs(mx-cx),Math.abs(my-cy))*scale>half-160){
+   cx=mx;cy=my;lastTile=tile;
+   const g=chartCtx;
+   g.save();g.clearRect(0,0,chart.width,chart.height);
+   g.translate(half,half);g.scale(scale,scale);g.translate(-cx,-cy);
+   g.drawImage(tile,-1700,-1700,3400,3400);
+   g.strokeStyle='#fffae7bc';g.lineWidth=1.5/scale;
+   if(!historic)for(const p of src.roads){g.beginPath();p.forEach(([a,b],j)=>g[j?'lineTo':'moveTo'](a,b));g.stroke()}
+   if(!historic&&water.checked)for(const w of src.water)if(w.line&&!w.buried){g.lineWidth=3.8/scale;g.strokeStyle=w.kind.includes('presa')?'#ffd788':'#53e5ff';g.beginPath();w.p.forEach(([a,b],j)=>g[j?'lineTo':'moveTo'](a,b));g.stroke()}
+   g.restore()
+  }
+  m.save();m.clearRect(0,0,320,320);
+  m.drawImage(chart,160-half+(cx-mx)*scale,160-half+(cy-my)*scale);
+  m.translate(160,160);m.scale(scale,scale);m.translate(-mx,-my);
   m.translate(cam.x,cam.y);m.scale(1/scale,1/scale);m.rotate(cam.yaw+angle);
   m.fillStyle='#ffefb266';m.beginPath();m.moveTo(0,0);m.lineTo(-56,-90);m.lineTo(56,-90);m.fill();
   m.beginPath();m.moveTo(0,-21);m.lineTo(15,14);m.lineTo(0,9);m.lineTo(-15,14);m.closePath();m.fillStyle='#c13e19';m.fill();m.lineWidth=4;m.strokeStyle='#fffbe7';m.stroke();m.restore();
-  let label=flight?site.name:nearWay(src.roads,cam.x,cam.y);
+  let label=flight?(historic?historic+' · ':'')+site.name:nearWay(src.roads,cam.x,cam.y);
   $('#callout').textContent=flight?label:(label.dist<18&&label.title?label.title:site.name);
   let bearing=(Math.round((cam.yaw+angle)*180/Math.PI)%360+360)%360;
   $('#instrument').textContent=(flight?Math.round(cam.z)+' m  ·  '+(auto?Math.round(vel*3.6):0)+' km/h':Math.round(Math.hypot(cam.x-home.x,cam.y-home.y))+' m del inicio')+'  ·  '+String(bearing).padStart(3,'0')+'°';
  }
  function tick(t){
   raf=0;if(!engine||!alive)return;
+  const delta=prev?t-prev:0;
   let dt=prev?Math.min(.12,(t-prev)/1e3):.025;prev=t;
   const key=(...codes)=>codes.some(k=>keys.has(k))?1:0;
   let turn=key('ArrowRight')-key('ArrowLeft'),rise=key('ArrowUp','w')-key('ArrowDown','s'),step=key('d')-key('a');
@@ -116,15 +166,19 @@ function setupVisit(i,flight){
   }
   if(flight){cam.z=clamp(cam.z+dt*rise*52,36,560);cam.climb+=(rise*.24-cam.climb)*Math.min(1,dt*5)}
   if(dirty||keys.size||auto||Math.abs(cam.bank)>.005||Math.abs(cam.climb)>.005){
-   engine.draw({...cam,yaw:cam.yaw+angle,orbit});
+   const moving=!!(keys.size||auto||drag||Math.abs(cam.bank)>.005||Math.abs(cam.climb)>.005);
+   const fps=quality.sample(moving?delta:0),level=quality.choose(moving);
+   if(fps!=null)meter.textContent=fps+' fps';
+   if(!moving&&meter.textContent)meter.textContent='';
+   engine.draw({...cam,yaw:cam.yaw+angle,orbit,quality:level,relief:flight&&$('#terrain').checked});
    if(dirty||t-lastRead>140){instruments();lastRead=t}dirty=false;
-   if(auto||keys.size||Math.abs(cam.bank)>.005||Math.abs(cam.climb)>.005)raf=requestAnimationFrame(tick)
+   if((auto||keys.size||Math.abs(cam.bank)>.005||Math.abs(cam.climb)>.005)&&!raf)raf=requestAnimationFrame(tick)
   }
   if(!raf)prev=0
  }
  const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
  function keydown(e){
-  if(e.key==='Escape')panel.classList.remove('expanded');if(!engine||e.target.matches('input,select,button,textarea')||$('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.key==='Escape')panel.classList.remove('expanded');if(!engine||e.target.matches('input,select,textarea')||e.target.matches('button')&&e.key===' '||$('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey)return;
   let k=e.key.length===1?e.key.toLowerCase():e.key;
   if([...arrows,'w','a','s','d','Shift',' ','+','=','-'].includes(k)){
    e.preventDefault();if(k===' '){if(!e.repeat)pilot(!auto);return}
@@ -133,7 +187,7 @@ function setupVisit(i,flight){
   }
  }
  function keyup(e){keys.delete(e.key.length===1||e.key==='Shift'?e.key.toLowerCase():e.key);refresh()}
- function pause(){keys.clear();if(engine)pilot(false)}
+ function pause(){drag=null;keys.clear();if(engine)pilot(false)}
  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',pause);
  $('#where').onchange=e=>location.hash=(flight?'vuelo/':'visita/')+e.target.value;
  $('#origin').onclick=()=>{reset();canvas.focus({preventScroll:true})};
@@ -145,7 +199,7 @@ function setupVisit(i,flight){
   a.onclick=e=>{if(e.detail||!engine)return;keys.add(a.dataset.key);refresh();setTimeout(()=>{keys.delete(a.dataset.key);refresh()},160)}
  }
  canvas.onpointerdown=e=>{if(!engine)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];canvas.focus({preventScroll:true})};
- canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null;refresh()};
  canvas.onpointermove=e=>{if(!drag)return;if(orbit)pilot(false);let dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];cam.yaw-=dx*.006;cam.tilt=clamp(cam.tilt-dy*.004,flight?.09:-.78,flight?1.39:.85);refresh()};
  $('#minimap').onclick=e=>{if(!engine)return;let r=radar.getBoundingClientRect(),size=flight?2020:450;relocate((flight?0:cam.x)+((e.clientX-r.left)/r.width-.5)*size,(flight?0:cam.y)+((e.clientY-r.top)/r.height-.5)*size)};
  water.onchange=()=>{if(engine){engine.update(water.checked);refresh()}};
@@ -171,9 +225,45 @@ function setupVisit(i,flight){
    for(let w of src.water.filter(w=>w.title&&!w.buried))mark(w.title,...w.p[Math.floor(w.p.length/2)]);
    for(let p of src.roads.filter(p=>p.title&&p.kind.includes('urbana')).sort((a,b)=>Math.hypot(...centerOf(a))-Math.hypot(...centerOf(b))))mark(p.title,...p[Math.floor(p.length/2)]);
    for(let m of marks.slice(0,5)){let a=document.createElement('button');a.className='btn outline';a.textContent=m.label;a.onclick=()=>{relocate(m.x,m.y);if(flight){cam.x=m.x;cam.y=m.y+(m.y>580?-220:220);cam.tilt=Math.atan2(cam.z,220);cam.yaw=m.y>580?Math.PI:0}panel.scrollIntoView({block:'center'});canvas.focus({preventScroll:true})};$('#stops').appendChild(a)}
-   busy.hidden=true;reset()
+   busy.hidden=true;reset();
+   if(flight){
+    $('#heightControl').hidden=!engine.relief;
+    $('#terrain').onchange=refresh;
+    if(!engine.relief)report.textContent+=' · Terreno plano por falta de cotas';
+   }
+   currentScene=engine;
+   const today=report.textContent,past=new Map(),initial=engine,credit=$('.flightcredit'),nowCredit=credit.textContent;
+   function selectEra(n,img){
+    const was=engine;
+    if(n===-1)engine=initial;
+    else if(historic===series[n][0])engine=was;
+    else engine=createScene(canvas,{roads:[],land:[],water:[],archive:true},[],img,false,true);
+    if(was!==initial&&was!==engine)was.dispose(false);
+    historic=n>=0?series[n][0]:false;if(routeInfo)epocaRuta={ruta:routeInfo.id,era:n};
+    water.parentElement.hidden=!!historic;$('#heightControl').hidden=!!historic||!engine.relief;
+    $('#stops').hidden=!!historic;
+    credit.textContent=historic?series[n][1]+' · © IGN · CC BY 4.0 scne.es':nowCredit;
+    report.textContent=historic?'Ortofoto histórica · Se han ocultado los edificios y las redes actuales.':today;
+    $$('[data-era]').forEach(a=>a.setAttribute('aria-pressed',+a.dataset.era===n));
+    busy.hidden=true;lastRead=-500;refresh()
+   }
+   for(let a of $$('[data-era]'))a.onclick=()=>{
+    const n=+a.dataset.era,id=++changeId;
+    if(n===-1||past.has(n)){selectEra(n,past.get(n));return}
+    const img=new Image(),w=3400/Math.cos(site.lat*Math.PI/180);
+    busy.textContent='Consultando el vuelo de '+series[n][0]+'…';busy.hidden=false;
+    const failure=()=>{if(alive&&id===changeId){changeId++;busy.hidden=true;report.textContent='Este vuelo no ha respondido. Se mantiene la imagen anterior. Prueba otra fecha.'}};
+    const until=setTimeout(failure,14500);
+    img.onload=()=>{
+     clearTimeout(until);if(!alive||id!==changeId)return;
+     try{past.set(n,img);selectEra(n,img)}catch{past.delete(n);failure()}
+    };
+    img.onerror=()=>{clearTimeout(until);failure()};img.crossOrigin='anonymous';
+    img.src=wms(true,...coords(site),w,w,1750,1750).replace('AMS_1956-1957',series[n][2])
+   }
+   if(flight&&routeInfo&&epocaRuta?.era>=0)$('[data-era="'+epocaRuta.era+'"]').click();
   }catch(e){if(!alive)return;busy.innerHTML='No se ha podido abrir este entorno. <button id="again" class="btn outline">Reintentar</button>';$('#again').onclick=route}
   finally{clearTimeout(timer)}
  }
- load();cleanup=()=>{alive=false;ctl.abort();cancelAnimationFrame(raf);obs.disconnect();engine?.dispose();engine=null;window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',pause)}
+ load();cleanup=()=>{alive=false;ctl.abort();cancelAnimationFrame(raf);obs.disconnect();engine?.dispose();if(currentScene&&currentScene!==engine)currentScene.dispose(false);currentScene=engine=null;window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',pause)}
 }

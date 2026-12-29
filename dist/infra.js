@@ -13,7 +13,7 @@ let buscaObra={q:'',tipo:'',prov:'',zona:''};
 function infraestructura(){
  const sel=(id,desc,arr)=>`<select id="${id}" aria-label="${desc}"><option value="">${desc}</option>${arr.map(n=>`<option ${n===buscaObra[id]?'selected':''}>${n}</option>`).join('')}</select>`;
  return wrap(intro('Guadiana y Tajo · Inventario abierto','Infraestructuras','De la presa a la acequia y de la parcela a la fábrica. Sigue el recorrido del agua, descubre cómo se llevaba la luz a las casas y qué caminos conectaban los nuevos núcleos.')+
- `<div class="actions">${btn('agua','El camino del agua','book','solid')}${btn('atlas/obras','Mapa de obras','map')}${btn('vuelo/'+pueblos.length,'Sobrevolar Cíjara','cube')}</div>
+ `<div class="actions">${btn('agua','El camino del agua','book','solid')}${btn('atlas/obras','Mapa de obras','map')}${btn('rutas','Rutas del agua','cube')}</div>
  <div class="toolbar"><input id="obq" aria-label="Buscar obra" type="search" value="${esc(buscaObra.q)}" placeholder="Acequia, presa, fábrica…">${sel('tipo','Todos los tipos',tipos)}${selectorProv('prov',buscaObra.prov,true)}${sel('zona','Todas las zonas',zonaObras)}</div>
  <p class="muted">El inventario incluye proyectos pendientes o inconclusos y ampliaciones posteriores. Las fechas indican el hecho documentado en cada ficha. Las obras compartidas pueden aparecer en dos provincias.</p><div id="nresults" aria-live="polite"></div><div class="catalog" id="oblist"></div>`)
 }
