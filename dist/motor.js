@@ -1,0 +1,268 @@
+// Coordenadas métricas locales: este, sur, altura. Los volúmenes son interpretativos.
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
+const cross2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+const area2=p=>p.reduce((v,a,j)=>v+cross2([0,0],a,p[(j+1)%p.length]),0);
+const centerOf=p=>p.reduce((v,a)=>[v[0]+a[0]/p.length,v[1]+a[1]/p.length],[0,0]);
+function inShape(p,x,y){
+ let hit=false;
+ for(let j=0,k=p.length-1;j<p.length;k=j++){
+  let [u,v]=p[j],[a,b]=p[k];
+  if((v>y)!==(b>y)&&x<(a-u)*(y-v)/(b-v)+u)hit=!hit
+ }
+ return hit
+}
+function nearWay(lines,x,y,roadOnly=false){
+ let best={dist:Infinity,x:0,y:0,yaw:0,title:''};
+ for(const p of lines){
+  if(roadOnly&&!/urbana|residential|pedestrian|living_street|service/.test(p.kind))continue;
+  for(let n=1;n<p.length;n++){
+   let [u,v]=p[n-1],a=p[n][0]-u,b=p[n][1]-v,len=a*a+b*b;if(len<.1)continue;
+   let t=clamp(((x-u)*a+(y-v)*b)/len,0,1),X=u+a*t,Y=v+b*t,D=(X-x)**2+(Y-y)**2;
+   if(D<best.dist*best.dist)best={x:X,y:Y,dist:Math.sqrt(D),yaw:Math.atan2(a,-b)+(t>.5?Math.PI:0),title:p.title||'',kind:p.kind}
+  }
+ }
+ return best
+}
+function meshTown(src){
+ let buildings=[];
+ const dark=(c,f)=>{let n=parseInt(c.substring(1),16);return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.min(255,Math.round(v*f)).toString(16).padStart(2,'0')).join('')};
+ for(const b of src.polys){
+  let p=b.p.filter((v,j)=>!j||Math.hypot(v[0]-b.p[j-1][0],v[1]-b.p[j-1][1])>.05);
+  if(p.length>2&&Math.hypot(p[0][0]-p.at(-1)[0],p[0][1]-p.at(-1)[1])<.05)p.pop();
+  if(p.length<3||area2(p)<2)continue;
+  let [x,y]=centerOf(p),r=Math.max(...p.map(a=>Math.hypot(a[0]-x,a[1]-y))),s=Math.abs(Math.floor(x*19+y*13)),church=b.kind.includes('edi_rel'),ind=b.kind.includes('ins_ind'),h=b.h===4&&!ind?(s%7===0?6.1:3.55):b.h;
+  let roof=ind?'#b5aea2':['#bd6744','#ca7552','#ae573d','#c46645','#b9795d','#d49368'][s%6],wall=church?'#deb68c':['#fff7e6','#f8f1de','#fffaf1','#f6e5ca','#fcefd6'][s%5],faces=[];
+  let tops=p.map(a=>[...a,h]),corners=p.map(a=>[...a,0]);
+  for(let j=0;j<p.length;j++){
+   let k=(j+1)%p.length,a=p[j],c=p[k],l=Math.hypot(c[0]-a[0],c[1]-a[1]),light=.84+.14*((c[0]-a[0])*.65-(c[1]-a[1])*.76)/l;
+   faces.push({q:[corners[j],corners[k],tops[k],tops[j]],col:dark(wall,light),wall:true,l,h,s:s+j,ind,church})
+  }
+  const edge=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]);
+  if(p.length===4&&r<40&&Math.abs(edge(0,1)-edge(2,3))<1.6&&Math.abs(edge(0,3)-edge(1,2))<1.6){
+   let i=edge(0,1)>edge(1,2)?0:1,[A,B,C,D]=tops.slice(i).concat(tops.slice(0,i));
+   let lift=clamp(Math.min(edge(0,1),edge(1,2))*.18,.36,2.1);
+   const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,h+lift];
+   let U=mid(D,A),V=mid(B,C);
+   faces.push({q:[D,A,U],col:dark(wall,.89),side:true},{q:[B,C,V],col:dark(wall,.8),side:true},{q:[A,B,V,U],col:roof},{q:[U,V,C,D],col:dark(roof,.79)})
+  }else faces.push({q:tops,col:roof})
+  buildings.push({x,y,h,r,p,faces})
+ }
+ return buildings
+}
+function buildSurface(src,buildings,photo,waterOn,flight){
+ const tile=document.createElement('canvas'),N=2048;tile.width=tile.height=N;
+ const ctx=tile.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#b9bc87';ctx.fillRect(0,0,N,N);
+ if(photo)ctx.drawImage(photo,0,0,N,N);
+ ctx.translate(N/2,N/2);ctx.scale(N/3400,N/3400);
+ ctx.lineCap=ctx.lineJoin='round';
+ function paint(p,c,w=0){
+  ctx.beginPath();for(let j=0;j<p.length;j++)ctx[j?'lineTo':'moveTo'](...p[j]);
+  if(w){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}else{ctx.fillStyle=c;ctx.fill()}
+ }
+ for(let a of src.land)if(a.kind.includes('zon_ver'))paint(a.p,'#72945180');
+ for(let p of src.roads){
+  let rural=/camino|senda|track|path/.test(p.kind),width=rural?3.2:/carretera/.test(p.kind)?7:5;
+  if(photo)continue;
+  if(!rural)paint(p,'#e1d4bc',width+2.6);
+  paint(p,rural?'#c9ae80':'#aaa59a',width)
+ }
+ for(let w of src.water){
+  if(w.kind.includes('isla')||w.buried)continue;
+  let dam=w.kind.includes('presa'),c=dam?'#c9b99b':waterOn?'#2696a9':'#4a828d';
+  if(w.line){
+   if(waterOn){paint(w.p,'#d7f4e3',flight?8:4);paint(w.p,c,flight?5:2.5)}
+   else if(!photo)paint(w.p,c,2)
+  }else if(!photo||waterOn)paint(w.p,c+(photo?'8f':'ff'))
+ }
+ for(let b of buildings){
+  ctx.save();ctx.translate(b.h*.7,b.h*.38);paint(b.p,'#301e124d');ctx.restore()
+ }
+ return {tile,pixels:new Uint32Array(ctx.getImageData(0,0,N,N).data.buffer)}
+}
+// Proyección con recorte del plano cercano. Los equipos sin WebGL usan el mismo modelo de edificios.
+function createScene(canvas,src,buildings,photo,waterOn,flight){
+ const ctx=canvas.getContext('2d',{alpha:false});
+ let ground=buildSurface(src,buildings,photo,waterOn,flight),lastW=0,lastH=0,buf,base=document.createElement('canvas'),baseCtx=base.getContext('2d',{alpha:false});
+ const fog=[226,224,199],trees=photo?grove(ground,src):[],crowns=Array.from({length:6},(_,i)=>crown(i)),objects=buildings.concat(trees);
+ let roads=[],rx=Infinity,ry=Infinity;
+ function draw(cam){
+  const W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return;
+  const device=Math.min(1.6,window.devicePixelRatio||1);
+  if(lastW!==W||lastH!==H){
+   lastW=W;lastH=H;canvas.width=Math.round(W*device);canvas.height=Math.round(H*device);
+   base.width=Math.min(900,W);base.height=Math.round(base.width*H/W);
+   buf=baseCtx.createImageData(base.width,base.height)
+  }
+  ctx.setTransform(device,0,0,device,0,0);
+  let u=Math.cos(cam.yaw),v=Math.sin(cam.yaw),c=Math.cos(cam.tilt),s=Math.sin(cam.tilt),
+   f=Math.min(H*1.04,W*.84),X=cam.x,Y=cam.y,Z=cam.z,mid=H*.5;
+  const view=([x,y,z])=>{let dx=x-X,dy=y-Y,d=dx*v-dy*u;return [dx*u+dy*v,(Z-z)*c-d*s,d*c+(Z-z)*s]};
+  const screen=q=>[W/2+q[0]*f/q[2],mid+q[1]*f/q[2]];
+  let sky=ctx.createLinearGradient(0,0,0,Math.max(1,mid-f*Math.tan(cam.tilt)));
+  sky.addColorStop(0,'#83bed5');sky.addColorStop(.8,'#d1e4df');sky.addColorStop(1,'#eee5ca');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  // Muestreo inverso de una ortofoto georreferenciada. Se calcula un incremento por línea de pantalla.
+  let BW=base.width,BH=base.height,px=new Uint32Array(buf.data.buffer),ratio=W/BW,m=2048/3400,start=BH,tex=ground.pixels;
+  for(let row=0;row<BH;row++){
+   let a=((row+.5)*ratio-mid)/f,den=s+a*c;if(den<=0)continue;
+   if(start===BH)start=row;
+   let depth=Z/den,dist=depth*(c-a*s),step=ratio*depth/f,x=1024+(X+dist*v-W*.5*depth*u/f)*m,y=1024+(Y-dist*u-W*.5*depth*v/f)*m;
+   let tx=u*step*m,ty=v*step*m,fade=clamp((dist-550)/1150,0,1),ix=row*BW;
+   for(let j=0;j<BW;j++,x+=tx,y+=ty){
+    let val=x>=0&&y>=0&&x<2048&&y<2048?tex[((y|0)<<11)+(x|0)]:0xffc7e0e2;
+    if(fade>0){let a=1-fade;val=0xff000000|((val&255)*a+fog[0]*fade)|(((val>>8&255)*a+fog[1]*fade)<<8)|(((val>>16&255)*a+fog[2]*fade)<<16)}
+    px[ix+j]=val
+   }
+  }
+  if(start<BH){baseCtx.putImageData(buf,0,0);ctx.drawImage(base,0,start,BW,BH-start,0,start*H/BH,W,H-start*H/BH)}
+  function face(p,col,line=0){
+   let q=p.map(view),near=.16;
+   if(q.every(a=>a[2]<near))return;
+   if(q.some(a=>a[2]<near)){
+    let cut=[];for(let i=0;i<q.length;i++){
+     let a=q[i],b=q[(i+1)%q.length];if(a[2]>=near)cut.push(a);
+     if((a[2]<near)!==(b[2]<near)){let t=(near-a[2])/(b[2]-a[2]);cut.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}
+    }q=cut
+   }
+   let points=q.map(screen);if(points.every(a=>a[0]<0)||points.every(a=>a[0]>W)||points.every(a=>a[1]<0)||points.every(a=>a[1]>H))return;
+   ctx.beginPath();for(let j=0;j<points.length;j++)ctx[j?'lineTo':'moveTo'](...points[j]);ctx.closePath();
+   ctx.fillStyle=col;ctx.fill();if(line){ctx.lineWidth=line;ctx.strokeStyle='#55331a42';ctx.stroke()}return true
+  }
+  if(!flight){
+   if(Math.hypot(X-rx,Y-ry)>22){rx=X;ry=Y;roads=pathDetail(src,X,Y)}
+   for(let p of roads)face(p.side,'#d7c8ae');
+   for(let p of roads)for(let e of p.edge)face(e,'#f2dfbe');
+   for(let p of roads){face(p.lane,'#a49e94');if(p.mark)face(p.mark,'#efe8cf')}
+  }
+  let show=[];
+  for(let b of objects){
+   let [x,y,z]=view([b.x,b.y,b.h/2]);
+   if(z<-b.r||Math.abs(x)>z*W/(2*f)+b.r*2||Math.abs(y)>z*H/(2*f)+b.r*2+b.h||z>(flight?1450:490))continue;
+   show.push([b,Math.hypot(b.x-X,b.y-Y)])
+  }
+  show.sort((a,b)=>b[1]-a[1]);
+  for(let [b,d] of show){
+   ctx.globalAlpha=clamp(1-(d-(flight?740:205))/(flight?660:280),0,1);if(!ctx.globalAlpha)continue;
+   if(b.tree){
+    let a=view([b.x,b.y,0]);if(a[2]<.65)continue;
+    let [x,y]=screen(a),h=f*b.h/a[2];
+    if(flight){ctx.fillStyle='#455a31';ctx.beginPath();ctx.ellipse(x,y-h*.52,h*.46,h*.36,0,0,Math.PI*2);ctx.fill()}
+    else ctx.drawImage(crowns[b.n],x-h*.42,y-h,.84*h,h);
+    continue
+   }
+   for(let side of b.faces){
+    let {q,col,l,h}=side,A=q[0],B=q[1];
+    if((side.wall||side.side)&&cross2(A,B,[X,Y])>=0)continue;
+    if(!side.wall&&!side.side&&Z<b.h-.05&&q.length!==4)continue;
+    if(!side.wall&&!side.side&&Z<b.h&&q.every(a=>a[2]===b.h))continue;
+    if(!face(q,col,d<90?.48:0)||!side.wall||l<1.6||d>176||flight&&Z>54)continue;
+    function pane(left,right,low,high,tint){
+     let at=(t,z)=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,z];
+     face([at(left,low),at(right,low),at(right,high),at(left,high)],tint)
+    }
+    pane(0,1,0,.37,'#a79378');pane(0,1,h-.2,h,'#815439');
+    let count=clamp(Math.round(l/(side.church?5:3.4)),1,18),floors=side.church||side.ind?1:clamp(Math.round(h/3.2),1,4);
+    for(let n=0;n<count;n++)for(let fl=0;fl<floors;fl++){
+     let t=(n+.5)/count,door=n===side.s%count&&fl===0,half=(door?.21:.162)/count,y0=fl*h/floors+(door?0:side.church?4.7:1.04),y1=fl*h/floors+Math.min(side.church?6.7:2.4,h/floors*.84);
+     if(d<48)pane(t-half-.09/l,t+half+.09/l,y0-.04,y1+.1,'#cfbda2');
+     pane(t-half,t+half,y0,y1,door?(side.s%2?'#694735':'#37584e'):'#354d51');
+     if(d<46&&door){
+      let base=y0+.12;
+      pane(t-half*.85,t+half*.85,base,base+.14,'#48382e');pane(t-.017,t+.017,base,Math.max(base,y1-.15),'#4c4031');
+      pane(t+half*.65,t+half*.83,.95,1.04,'#dec189')
+     }
+     if(d<44&&!door){pane(t-.035/l,t+.035/l,y0,y1,'#deceaa');pane(t-half,t+half,y1-.42,y1-.36,'#deceaa');pane(t-half-.08/l,t+half+.08/l,y0-.08,y0,'#a87954');
+      if(!side.church&&side.s%3){pane(t-half*1.52,t-half*1.04,y0,y1,'#4e6960');pane(t+half*1.04,t+half*1.52,y0,y1,'#4e6960')}}
+    }
+   }
+  }
+  ctx.globalAlpha=1;
+  if(flight)aircraft(ctx,W,H,cam);
+  else{
+   let x=197;ctx.globalAlpha=.13;
+   for(let j=0;j<2800;j++){x=x*16807%2147483647;let px=x%W;x=x*16807%2147483647;let py=(x%H)*.28+H*.72;
+    if(py>mid-f*Math.tan(cam.tilt)){ctx.fillStyle=j%2?'#e8e4d7':'#4a4237';ctx.fillRect(px,py,1.6,.9)}
+   }ctx.globalAlpha=1
+  }
+ }
+ return {draw,ground:()=>ground.tile,update(w){ground=buildSurface(src,buildings,photo,w,flight)},dispose(){canvas.width=base.width=1;ground=null}}
+}
+
+// Avioneta de ala alta, cámara de seguimiento. Ejes locales de alabeo y cabeceo.
+function aircraft(ctx,W,H,cam){
+ const faces=[],white='#faf4df',red='#b04026',blue='#18434a',tau=Math.PI*2;
+ function vertex([x,y,z]){
+  let cos=Math.cos(cam.bank),sin=Math.sin(cam.bank),a=x*cos+z*sin,b=z*cos-x*sin,t=cam.tilt*.73+cam.climb;
+  let v=y*Math.sin(t)+b*Math.cos(t),d=22+y*Math.cos(t)-b*Math.sin(t),f=Math.min(W*.53,H*.88);
+  return [W/2+a*f/d,H*.67-v*f/d,d]
+ }
+ const add=(q,color)=>{let p=q.map(vertex);faces.push([p,color,p.reduce((a,t)=>a+t[2],0)/p.length])};
+ function box(x,y,z,w,l,h,col){
+  let base=[[x-w/2,y-l/2,z],[x+w/2,y-l/2,z],[x+w/2,y+l/2,z],[x-w/2,y+l/2,z]],top=base.map(([a,b])=>[a,b,z+h]);
+  add(top,col);add([base[0],base[1],top[1],top[0]],col===red?'#8f331f':'#9e9682');
+  for(let i of [1,3])add([base[i],base[(i+1)%4],top[(i+1)%4],top[i]],col)
+ }
+ const ring=(y,w,h,z)=>Array.from({length:10},(_,i)=>[Math.cos(tau*i/10)*w,y,z+Math.sin(tau*i/10)*h]);
+ let body=[ring(-4,.13,.22,.07),ring(-1.35,.61,.58,0),ring(-.5,.69,.78,0),ring(1,.66,.68,0),ring(2,.52,.45,-.03),ring(2.6,.38,.38,-.04)];
+ for(let j=1;j<body.length;j++)for(let k=0;k<10;k++){
+  let a=body[j-1],b=body[j],next=(k+1)%10;
+  add([a[k],a[next],b[next],b[k]],k===0||k===4?red:k>4?'#a69882':j>1&&j<=4?blue:white)
+ }
+ box(0,.27,.68,10.8,1.51,.13,white);box(0,-3.23,.1,3.8,.87,.1,white);
+ for(let side of [-1,1]){
+  let x=side*5;
+  box(x,.27,.68,.74,1.54,.15,red);box(side*4.38,.27,.7,.14,1.54,.15,blue);
+  box(side*1.7,-3.25,.1,.4,.87,.13,red);
+  add([[side*.5,.3,-.56],[side*3,.3,.68],[side*3.1,.3,.68],[side*.61,.3,-.56]],'#3e443c');
+  box(side*.95,.3,-1.03,.22,.59,.43,'#38352f');
+  add([[0,-3.98,.08],[0,-3.47,1.56],[0,-2.95,1.56],[0,-1.98,.08]].map(([x,y,z])=>[x+side*.05,y,z]),red)
+ }
+ add([[-.05,-3.47,1.55],[.05,-3.47,1.55],[.05,-3.98,.06],[-.05,-3.98,.06]],'#7d2814');
+ for(const [p,col] of faces.sort((a,b)=>b[2]-a[2])){
+  ctx.beginPath();for(let i=0;i<p.length;i++)ctx[i?'lineTo':'moveTo'](p[i][0],p[i][1]);ctx.closePath();
+  ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#402b1938';ctx.lineWidth=.75;ctx.stroke()
+ }
+}
+
+// El arbolado es una interpretación de las manchas verdes de la ortofoto. Nunca se usa como inventario.
+function grove(surface,src){
+ const out=[],pix=surface.pixels;
+ const isLeaf=v=>{let r=v&255,g=(v>>8)&255,b=(v>>16)&255;return g<133&&g>34&&g-r>2&&g-b>8&&b<r+6};
+ let seed=783;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(let iy=685;iy<1363;iy+=5)for(let ix=685;ix<1363;ix+=5){
+  const u=ix+Math.floor(rand()*3),v=iy+Math.floor(rand()*3),j=v*2048+u;
+  if(!isLeaf(pix[j])||isLeaf(pix[j+7])&&isLeaf(pix[j-7])||![1,-1,2048,-2048].some(a=>isLeaf(pix[j+a])))continue;
+  const x=(u-1024)*3400/2048,y=(v-1024)*3400/2048;
+  if(Math.hypot(x,y)>570||nearWay(src.roads,x,y).dist<3.6)continue;
+  out.push({tree:true,x,y,h:3.3+rand()*3.8,r:3,n:Math.floor(rand()*6)})
+ }
+ return out
+}
+function crown(s){
+ let tile=document.createElement('canvas'),g=tile.getContext('2d');tile.width=144;tile.height=174;
+ let seed=s+461;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ g.lineCap='round';g.strokeStyle='#574732';
+ for(let j=0;j<7;j++){
+  g.lineWidth=j?3:8;g.beginPath();g.moveTo(73,170);g.lineTo(72,113);g.lineTo(35+rand()*75,53+rand()*35);g.stroke()
+ }
+ for(let j=0;j<160;j++){
+  let a=rand()*Math.PI*2,r=Math.sqrt(rand()),x=69+Math.cos(a)*53*r,y=67+Math.sin(a)*48*r;
+  let c=18+18*rand()+9*(73-y)/55+5*(78-x)/62;
+  g.fillStyle='hsl('+(74+s*3+12*rand())+' 29% '+c+'%)';g.beginPath();g.ellipse(x,y,7+rand()*8,8+rand()*8,rand(),0,Math.PI*2);g.fill()
+ }
+ return tile
+}
+function pathDetail(src,x,y){
+ const ways=[];
+ for(let p of src.roads){
+  if(!/urbana|carretera|residential|living_street|pedestrian/.test(p.kind))continue;
+  for(let n=1;n<p.length;n++){
+   let a=p[n-1],b=p[n],u=b[0]-a[0],v=b[1]-a[1],l=Math.hypot(u,v);
+   if(l<.4||Math.hypot(x-(a[0]+b[0])/2,y-(a[1]+b[1])/2)>l/2+85)continue;
+   let w=/carretera/.test(p.kind)?3.35:2.55;
+   const point=(d,t)=>[a[0]+(v*d+u*t)/l,a[1]+(-u*d+v*t)/l,0];
+   const band=(m,k,start=-.25,end=l+.25)=>[point(m,start),point(k,start),point(k,end),point(m,end)];
+   ways.push({side:band(-w-1.08,w+1.08),lane:band(-w,w),edge:[band(-w,-w+.14),band(w-.14,w)],mark:l>4&&w>3?band(-.07,.07,l*.32,l*.68):null})
+  }
+ }
+ return ways
+}
