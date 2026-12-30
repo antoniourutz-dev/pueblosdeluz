@@ -85,6 +85,43 @@ for(const [i,n] of [[14,954],[44,2077],[63,1219]]){
  for(let j=0;j<2;j++)assert(existsSync(join(root,'pares',i+'-'+j+'.jpg')));
 }
 console.log('Relatos',historiasLocales.length+historiasObras.length+historiasFachadas.length,'· Fichas con imagen',fichasArchivo.filter(f=>f.local||f.imagen).length,'· Pueblos con foto',new Set(fichasArchivo.filter(f=>f.tipo==='foto' && (f.local||f.imagen) && f.i>=0 && f.i<63).map(f=>f.i)).size);
+counts.nube=lugares.length;
+const {capturasReales,alturasLaser,fasesLugar,decodificarNube,postura}=run('({capturasReales,alturasLaser,fasesLugar,decodificarNube,postura})');
+assert.equal(Object.keys(capturasReales).length,lugares.length);
+assert.throws(()=>decodificarNube(new ArrayBuffer(17)),/incompleto/);
+const levantamiento=file=>readFileSync(join(root,'levantamientos',file));
+let alturas=0;
+lugares.forEach((l,i)=>{
+ checks.push('nubePage('+i+')');
+ const m=capturasReales[i];
+ if(i<pueblos.length){
+  const medidas=Object.values(alturasLaser[i]);
+  assert(medidas.every(([a,b,n])=>a>0&&b>=a&&n>=7));
+  alturas+=medidas.length
+ }
+ if(i===73){assert.equal(m.laser,capturasReales[63].laser);return}
+ assert(m.laser>=m.laserWeb&&m.laserWeb>0);
+ for(const id of m.foto?['laser','foto']:['laser']){
+  const n=m[id+'Web'];
+  const b=m.part==null?Buffer.concat([0,1,2].map(k=>levantamiento(i+'-'+id+'-'+k+'.bin'))):levantamiento('sector-'+m.part+'.bin').subarray(m.offset,m.offset+n*10);
+  assert.equal(b.length,n*10,l.name);
+  const points=decodificarNube(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),m.base);
+  assert.equal(points.n,n);
+  assert(points.xyz.every(Number.isFinite));
+ }
+ if(m.foto){
+  assert.equal(fasesLugar[i].length,3);
+  assert(fasesLugar[i].every(h=>h.titulo&&h.texto&&h.fecha&&h.fuente&&/^https?:/.test(h.url)));
+  for(let k=0;k<4;k++)assert.equal(levantamiento(i+'-etapa-'+k+'.jpg').readUInt16BE(),0xffd8)
+ }
+});
+assert.equal(alturas,18745);
+const actor=readFileSync(join(root,'actor/caminante.glb'));
+const rig=JSON.parse(actor.toString('utf8',20,20+actor.readUInt32LE(12)));
+assert.equal(rig.skins[0].joints.length,24);
+assert.deepEqual(rig.animations.map(a=>a.name).sort(),['Caminar','Reposo']);
+for(let j=0;j<32;j++)assert(postura({phase:Math.PI*j/16,stride:j/31}).every(({p,q})=>p.concat(q).every(Number.isFinite)));
+console.log('Nubes verificadas en',lugares.length,'destinos y',alturas,'alturas estimadas en las localidades.');
 for(let check of checks){
  let text=run(check);
  assert(!text.includes('undefined')&&!text.includes('[object Object]')&&!text.includes('NaN'),check);

@@ -1,13 +1,43 @@
 # Pueblos de Luz · Realismo y fluidez
 
-## Actualización del 30 de diciembre de 2026
+## Sexta versión · 30 de diciembre de 2026
+
+### Qué se mide
+
+El visor **Nube 3D** conserva las capas por separado. Los retornos se han recortado desde teselas COPC de Open LiDAR Data (Flai) de la [segunda cobertura PNOA](https://pnoa.ign.es/pnoa-lidar/segunda-cobertura). Cada ficha enlaza sus teselas. Los lotes de los pilotos indican 2018, aunque los tiempos GPS de Vegaviana sitúan la toma en febrero de 2019. Se emplean datos derivados de PNOA y MDT02 © IGN, CC BY 4.0 scne.es.
+
+| Lugar | Retornos en 600 × 600 m | Puntos estéreo de 2022 | Diferencia vertical mediana absoluta en suelo |
+| --- | ---: | ---: | ---: |
+| Entrerríos | 317.176 | 2.247.893 | 0,16 m |
+| Vegaviana | 1.687.912 | 2.169.054 | 0,19 m |
+| Cíjara | 1.472.064 | 1.421.613 | 0,25 m |
+
+Las diferencias indican el ajuste interno frente al LiDAR empleado en la restitución. No miden la precisión independiente de las alturas. Se utilizaron los centros y ángulos del [vuelo ejecutado](https://pnoa.ign.es/pnoa-imagen/productos-disponibles), correspondencias visuales, rectificación sobre plano, disparidad semiglobal en ambos sentidos y ajuste local. En Entrerríos la focal de 79,8 mm y el píxel de 5,2 µm se han supuesto por la referencia f80 de la pasada. El certificado del lote corresponde a otro equipo. El agua, las sombras, la vegetación y las paredes verticales pueden dejar huecos o errores.
+
+En el resto de centros se toman los tres primeros niveles COPC de un entorno de 510 m. Se sirven hasta 34.900 puntos de un recorte central de 404 m. La muestra web excluye el ruido de clase 7. El lector carga solo el bloque requerido al abrir el visor. Cada registro ocupa diez bytes, con tres enteros de 16 bits en centímetros en orden de menor a mayor peso, tres canales RGB y una clase. X apunta al este, Y al norte y Z suma la cota base indicada por destino. El PLY expresa las cotas en metros y conserva la escala original con cualquier exageración vertical del visor.
+
+Para cada huella BTN se resta el MDT02 a los retornos de edificio (clase 6) situados dentro. Se requieren siete observaciones entre 1,8 y 45 m. Se descartan los grupos con percentil 24 inferior a 2,1 m o con más de 8 m entre los percentiles 24 y 89. Se almacenan los dos percentiles en decímetros y el número de retornos. En las cubiertas sencillas sirven para aproximar alero y cumbrera. Una captación aérea por sí sola no determina la distribución de las puertas y ventanas.
+
+El catálogo de los pueblos guarda 18.745 estimaciones. El filtro de geometría admite 18.680 huellas con estimación y los modelos singulares sustituyen tres de ellas. Se aplican 18.677 alturas estimadas en las maquetas finales.
+
+### Personas, arquitectura y memoria
+
+La malla de visitante deriva de [Man Base Character de Grab3D](https://grab3d.com/models/characters/man-base-character/), CC0. Se adaptaron la ropa, los colores y el esqueleto. Caminar y Reposo adaptan las secuencias 407–534 y 16–164 de S0_normal_walk_0 del conjunto [HOLD de RAI Institute y Boston Dynamics](https://github.com/rai-opensource/hold), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El GLB se carga bajo demanda en la visita a pie. El visor ligero interpola las posturas.
+
+Los detalles de las dos plazas se interpretan a partir de las fotos y referencias enlazadas. Para la presa se contrastaron la [fotografía de la CHG](https://www.chguadiana.es/sites/default/files/2018-03/Cijara.jpg), el [anuario del CEDEX](https://ceh.cedex.es/anuarioaforos/fichas/GUADIANA/Embalses/4002.pdf#page=1) y el [perfil publicado por Andalucía Rústica](https://andaluciarustica.com/wp-content/uploads/2016/01/presa-del-embalse-de-cijara-perfil.jpg). La disposición de las piezas y las naves es una interpretación para la visita.
+
+El comparador cubre 850 m de lado por lugar. Combina el MTN50 de primera edición, el vuelo americano B, el interministerial y PNOA de máxima actualidad. Cada relato cita su documento y fecha. El mapa de 1936 de Cíjara es posterior al arranque de las obras. La cronología no traslada las construcciones actuales a los vuelos históricos.
+
+El control de 1.496 vistas y componentes incluye decodificar todas las nubes, comprobar los tres pares de sensores, validar los doce recortes temporales y revisar las secuencias del visitante. El exportador verifica las siete compuertas y los cuerpos de la presa. Las pruebas de navegación se realizaron con el renderizado ligero. Queda medir el rendimiento en GPU física y en móvil.
+
+## Base de terreno y pares de la quinta versión
 
 Los 111 destinos se apoyan en 104 centros distintos. La visita local y la descarga de la maqueta comparten terreno y cartografía. Una referencia de obra sitúa su entorno y a veces representa solo una captación o un punto del trazado. Los perfiles de canales, acequias y desagües se dibujan sobre los ejes disponibles de BTN. Las secciones son ilustrativas. La geometría específica de Cíjara es interpretativa.
 
 ### Terreno
 
 * [WCS del IGN](https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCapabilities), cobertura Elevacion4258_2. Se han interpolado los GeoTIFF del MDT02 en una cuadrícula local de paso 2 m. El bloque m2 contiene cotas diferenciales en decímetros, con 257 × 257 muestras o 513 × 513 en los tres pilotos. La cuantificación de almacenamiento no indica precisión altimétrica. Los sectores exteriores se enlazan con el MDT05 o MDT25.
-* El perfil se calcula sobre el terreno, con escala vertical ampliada. Las superficies de agua representan la fecha del levantamiento. El conjunto no incorpora retornos láser LAS o LAZ, ni permite obtener alturas de cornisas por diferencia con los tejados.
+* El perfil se calcula sobre el terreno, con escala vertical ampliada. Las superficies de agua representan la fecha del levantamiento. La quinta versión utilizaba únicamente el modelo del terreno. La sexta añade los retornos descritos arriba.
 
 ### Pares de fotogramas
 
@@ -19,7 +49,7 @@ Se han consultado las huellas en la [Fototeca del CNIG](https://wms-fototeca.ide
 | Vegaviana | 52686 y 52687 | 2.077 | 0,15 px |
 | Cíjara | 54477 y 54478 | 1.219 | 0,11 px |
 
-Se aplicaron RootSIFT, emparejamiento FLANN con umbral de razón 0,73 y estimación robusta de la matriz fundamental. La rectificación es proyectiva en los pueblos y afín en Cíjara. Los recortes finales de 1.540 × 1.540 píxeles conservan 4.250 correspondencias. La mediana se calculó antes del redondeo a décimas de píxel. Estas diferencias verticales miden alineación en imagen. Para obtener alturas métricas y mallas densas harían falta una restitución calibrada y controles independientes en tierra.
+Se aplicaron RootSIFT, emparejamiento FLANN con umbral de razón 0,73 y estimación robusta de la matriz fundamental. La rectificación es proyectiva en los pueblos y afín en Cíjara. Los recortes finales de 1.540 × 1.540 píxeles conservan 4.250 correspondencias. La mediana se calculó antes del redondeo a décimas de píxel. Estas diferencias verticales miden alineación en imagen. La restitución densa de la sexta versión se procesa aparte. La validación métrica independiente requeriría puntos de control en tierra.
 
 ### Reconstrucciones y comprobaciones
 

@@ -31,6 +31,8 @@ function meshTown(src){
   if(p.length>2&&Math.hypot(p[0][0]-p.at(-1)[0],p[0][1]-p.at(-1)[1])<.05)p.pop();
   if(p.length<3||area2(p)<2)continue;
   let [x,y]=centerOf(p),r=Math.max(...p.map(a=>Math.hypot(a[0]-x,a[1]-y))),s=Math.abs(Math.floor(x*19+y*13)),church=b.kind.includes('edi_rel'),ind=b.kind.includes('ins_ind'),h=b.h===4&&!ind?(s%7===0?6.1:3.55):b.h;
+  const medida=typeof alturasLaser!=='undefined'&&alturasLaser[src.id]?.[b.fid];
+  if(medida)h=medida[0]/10;
   let roof=ind?'#b5aea2':['#bd6744','#ca7552','#ae573d','#c46645','#b9795d','#d49368'][s%6],wall=church?'#deb68c':['#fff7e6','#f8f1de','#fffaf1','#f6e5ca','#fcefd6'][s%5],faces=[];
   let tops=p.map(a=>[...a,h]),corners=p.map(a=>[...a,0]);
   for(let j=0;j<p.length;j++){
@@ -40,12 +42,12 @@ function meshTown(src){
   const edge=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]);
   if(p.length===4&&r<40&&Math.abs(edge(0,1)-edge(2,3))<1.6&&Math.abs(edge(0,3)-edge(1,2))<1.6){
    let i=edge(0,1)>edge(1,2)?0:1,[A,B,C,D]=tops.slice(i).concat(tops.slice(0,i));
-   let lift=clamp(Math.min(edge(0,1),edge(1,2))*.18,.36,2.1);
+   let lift=medida?clamp((medida[1]-medida[0])/10,.04,4):clamp(Math.min(edge(0,1),edge(1,2))*.18,.36,2.1);
    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,h+lift];
    let U=mid(D,A),V=mid(B,C);
    faces.push({q:[D,A,U],col:dark(wall,.89),side:true},{q:[B,C,V],col:dark(wall,.8),side:true},{q:[A,B,V,U],col:roof},{q:[U,V,C,D],col:dark(roof,.79)})
   }else faces.push({q:tops,col:roof})
-  buildings.push({x,y,h,r,p,faces,fid:b.fid})
+  buildings.push({x,y,h,r,p,faces,fid:b.fid,medida})
  }
  return buildings
 }
@@ -210,15 +212,16 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    if(dist2>range2||aboveDeck&&b.special)continue;
    if(terrain&&b.alt==null)b.alt=b.anchor?(src.id===63?0:relief.height(...b.anchor)):relief.height(b.x,b.y);
    groundZ=terrain?b.alt:0;
-   let [x,y,z]=view([b.x,b.y,b.h/2]);
-   if(z<-b.r||Math.abs(x)>z*W/(2*f)+b.r*2||Math.abs(y)>z*H/(2*f)+b.r*2+b.h||z>(flight?1450:490))continue;
+   const lo=b.z??0,midZ=(lo+b.h)/2,radius=b.r+Math.abs(b.h-lo)*.5;
+   let [x,y,z]=view([b.x,b.y,midZ]);
+   if(z<-radius||Math.abs(x)>z*W/(2*f)+radius*2||Math.abs(y)>z*H/(2*f)+radius*2||z>(flight?1450:490))continue;
    if(terrain&&z>1&&!b.special){
     const [sx,sy]=screen([x,y,z]),j=Math.floor(sx*BW/W)+Math.floor(sy*BH/H)*BW;
     if(sx>=0&&sy>=0&&sx<W&&sy<H&&zbuf[j]>1/(z-1))continue
    }
    show.push([b,Math.sqrt(dist2),groundZ])
   }
-  show.sort((a,b)=>b[1]-a[1]);
+  show.sort((a,b)=>Number(!!b[0].muro)-Number(!!a[0].muro)||b[1]-a[1]);
   // Las sombras se proyectan sobre el suelo, incluidas las aceras, antes de dibujar las casas.
   if(!flight){
    for(const [b,d] of show){

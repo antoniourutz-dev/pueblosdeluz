@@ -198,3 +198,44 @@ dialog{background:var(--paper);border:0;border-radius:12px;color:var(--ink);widt
 #lineaCota{margin-top:10px}
 @media(max-width:850px){.estereo,.lineaTerreno{grid-template-columns:minmax(0,1fr)}.marcoPar,.topo{width:min(100%,550px);justify-self:center}.analisis{padding-top:20px}.analisis .camaras button{padding:9px 8px}.filtrosNotas{flex-wrap:wrap}}
 @media(max-width:690px){.lecturas,.serieVuelos{grid-template-columns:minmax(0,1fr)}.accionesPares{gap:6px 13px}.accionesPares a{font-size:.85rem}.analisis .actions{gap:8px}.analisis .btn{font-size:.84rem;padding:10px}.analisis .camaras button{font-size:.8rem}.filtrosNotas select{width:100%;min-width:0}.filtrosNotas{display:grid;grid-template-columns:minmax(0,1fr)}.galeriaObra{grid-template-columns:1fr}}
+/* Exploración de las campañas LiDAR y estéreo */
+.campo h1{margin-top:7px}.campo .accionesPares select{max-width:min(100%,345px)}
+.banco{display:grid;grid-template-columns:minmax(0,1fr) minmax(295px,30%);background:var(--cream);border-radius:12px;overflow:hidden}
+.nubeMarco{position:relative;min-height:clamp(470px,43vw,720px);background:#132525;color:#fff}
+#lienzoNube{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}
+#lienzoNube:active{cursor:grabbing}
+.nubeMarco .rotulo,.zoomNube{position:absolute;top:17px;background:#0a201fdf;border:1px solid #ffffff3d;border-radius:8px}
+.nubeMarco .rotulo{left:16px;padding:9px 14px;max-width:calc(100% - 88px);line-height:1.35;pointer-events:none}
+#puntos{display:block;color:#efeada;font-size:.81rem;margin-top:3px}
+.zoomNube{right:16px;display:grid;overflow:hidden}
+.zoomNube button{font:500 1.45rem Arial;color:white;width:44px;height:44px}
+.zoomNube button+button{border-top:1px solid #ffffff3d}.zoomNube button:hover{background:#336557}
+#escalaNube,.marcaIGN{position:absolute;bottom:14px;color:#fffcf2;font-size:.76rem;pointer-events:none;text-shadow:0 1px 3px #000;background:#132525cf}
+#escalaNube{left:16px;text-align:center;border-bottom:2px solid #fff;white-space:nowrap}
+.marcaIGN{right:11px;padding:2px 6px}
+.controlesNube{padding:clamp(17px,2vw,32px);align-self:center}
+.controlesNube h2,.epocas h2{font-size:clamp(1.95rem,2.4vw,2.65rem);line-height:1.08}
+.controlesNube p,.hitosTiempo p,.metodoNube p{font-size:1rem;line-height:1.55}
+.controlesNube label,.controlesNube label>span{display:flex;align-items:center;justify-content:space-between;font-size:.95rem;gap:8px;font-weight:600;margin-top:12px}
+.controlesNube .camaras{display:flex;flex-wrap:wrap}
+.controlesNube .camaras button{flex:auto;padding:10px 8px}
+.controlesNube select{width:74%;font-size:.92rem;padding:6px;min-height:41px}
+.controlesNube input{min-height:24px;width:62%;padding:0;accent-color:var(--teal)}
+#factor{font-variant-numeric:tabular-nums;white-space:nowrap}
+#sonda{border-top:1px solid var(--line);margin:14px 0 7px;padding-top:12px;color:var(--teal);font-weight:600;font-size:.95rem}
+#leyendaNube{font-size:.8rem;margin-top:8px}
+#guardarPly{margin-top:16px;width:100%}.metodoNube{padding:14px 0;border-bottom:1px solid var(--line)}
+.metodoNube summary{cursor:pointer;color:var(--teal);font-weight:600}
+.resumenAlturas{font-size:.91rem;color:var(--grey);margin-bottom:0}
+.epocas{padding-top:46px}.epocas h2{margin:10px 0 30px}
+.corteTiempo{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:4%;align-items:start}
+.fotoTiempo{position:relative;aspect-ratio:1;overflow:hidden;border-radius:7px;margin:12px 0;background:#e4e0d4}
+.fotoTiempo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#bordeCorte{position:absolute;top:0;bottom:0;width:3px;background:white;box-shadow:0 0 5px #0008}
+#mezclaTiempo{font-weight:600;font-size:.94rem}#mezclaTiempo input{display:block;min-height:36px;width:100%;padding:0;accent-color:var(--teal)}
+.hitosTiempo article{padding:14px 20px;margin-bottom:12px;border-left:3px solid var(--line)}
+.hitosTiempo .destacada{border-color:var(--red);background:var(--cream)}
+.hitosTiempo h3{margin-top:6px;font-size:1.7rem}.hitosTiempo .muted{font-size:.88rem}
+@media(min-width:941px){.corteTiempo>div:first-child{position:sticky;top:15px}}
+@media(max-width:940px){.banco,.corteTiempo{grid-template-columns:1fr;gap:0}.nubeMarco{min-height:clamp(335px,82vw,530px)}.controlesNube select{max-width:340px}.corteTiempo>div:first-child{margin-bottom:24px}.accionesPares select{width:100%}}
+@media(max-width:580px){.campo .accionesPares{gap:4px 14px}.campo .accionesPares a{font-size:.86rem}.zoomNube{right:9px;top:9px}.nubeMarco .rotulo{left:9px;top:9px;padding:7px 10px}.marcaIGN{font-size:.6rem}#escalaNube{left:10px}.campo .actions{gap:6px}.campo .btn{font-size:.86rem;padding:9px}.controlesNube label{flex-wrap:wrap}.controlesNube input{width:56%}.epocas .camaras button{padding:8px}}

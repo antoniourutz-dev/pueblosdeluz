@@ -53,7 +53,7 @@ function portada3D(){
  return `<section class="features miradores">${tag('Visita en 3D · Territorio actual')}<div class="sectionhead"><h2>De la calle al aire</h2>${btn('regantes','Vivir del agua','book','bare')}</div>
  <div class="albumgrid">${escalas.map(([i,desc])=>`<article>
  <a href="#visita/${i}"><img loading="lazy" decoding="async" src="img/pnoa${i}.jpg" alt=""><h3>${nombreLugar(i)}</h3></a><p>${desc}</p>
- <div class="actions">${btn('visita/'+i,'A pie','people','solid')}${btn('vuelo/'+i,'Avioneta','cube')}${btn('terreno/'+i,'Par estéreo','layers','bare')}</div></article>`).join('')}</div>
+ <div class="actions">${btn('visita/'+i,'A pie','people','solid')}${btn('vuelo/'+i,'Avioneta','cube')}${verNube(i)}${btn('terreno/'+i,'Par estéreo','layers','bare')}</div></article>`).join('')}</div>
  <small>Ortofotos del PNOA © IGN · CC BY 4.0 scne.es. Las fachadas y alturas son interpretaciones.</small></section>`
 }
 function portadaArchivo(){

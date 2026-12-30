@@ -2,6 +2,16 @@
 
 Atlas histórico independiente de los pueblos de colonización de Extremadura. Sigue las obras del Plan Badajoz y otros programas de regadío en Badajoz y Cáceres a través de la historia de sus habitantes, los documentos y el territorio.
 
+## Nubes de puntos y paisaje histórico
+
+Desde cada destino, abre **Nube 3D**. Gira la escena, elige una vista, cambia el color por cota o clase y pulsa sobre un punto para leer su altitud. Puedes descargar la muestra en PLY. Los 111 destinos se distribuyen entre 104 centros distintos.
+
+* En [Entrerríos](dist/index.html#nube/14), [Vegaviana](dist/index.html#nube/44) y [Cíjara](dist/index.html#nube/63) puedes alternar entre los retornos LiDAR y la restitución densa de dos fotos aéreas de 2022. El visor muestra hasta 210.000 puntos por capa. El apartado de procedencia incluye los enlaces a las teselas de origen.
+* Debajo de las tres nubes, compara cuatro imágenes de cada lugar con el deslizador. Nueve relatos documentados recorren la historia de las fincas, las viviendas, la administración del regadío y la presa. Las maquetas 3D corresponden al entorno contemporáneo.
+* Hay estimaciones de altura para 18.745 huellas de edificio en los pueblos. Cada huella es una parte de la cartografía y puede representar una porción de una casa. El visor da prioridad a las iglesias y ayuntamientos modelados individualmente.
+* En [vuelo sobre Cíjara](dist/index.html#vuelo/63) selecciona **Aliviadero y centrales**. La descarga GLB separa los siete vanos con sus compuertas, el aliviadero, ambas centrales, la coronación y la pasarela.
+* A pie, el visitante de la vista acelerada usa 24 articulaciones y dos secuencias de movimiento. La vista ligera adapta el movimiento a una figura simplificada.
+
 ## Visita 3D
 
 El atlas incluye 63 pueblos y 118 fichas de obras. De estas, 48 cuentan con un punto de referencia en el visor. Las 13 rutas del agua reúnen 101 paradas. Cada lugar se puede recorrer a pie o en avioneta dentro de su entorno local. Los trayectos entre paradas se realizan mediante el selector de ruta.
@@ -10,12 +20,12 @@ La visita arranca en tercera persona. Los dos botones de cámara conservan la po
 
 Hay 111 entornos descargables, uno para cada pueblo y 48 para las referencias geográficas de las obras. Algunos comparten coordenadas. El terreno del entorno puede estar disponible aunque falte la reconstrucción individual de una obra. El botón **Descargar 3D · GLB** genera en el navegador una maqueta a escala en metros con terreno, edificación y trazados, sin ortofotografía ni personaje. Los 30.553 volúmenes cartográficos de los pueblos pueden incluir varias partes del mismo inmueble. Las fachadas, cubiertas, alturas y árboles son aproximaciones. El visor distingue los lugares de referencia del inventario de obras de los modelos propios.
 
-La fototeca contiene 165 fichas, 103 con imagen en el visor. Las imágenes de referencia contemporáneas de las dos plazas se presentan aparte, con autor y licencia. La ficha de cada lugar distingue documentos locales y referencias a una zona o serie. Los 187 relatos reúnen 119 historias de pueblos, dos de Cíjara, diez sobre las dos plazas y 56 sobre la gestión y la construcción de 49 obras. El catálogo permanece abierto.
+La fototeca contiene 165 fichas, 103 con imagen en el visor. Las imágenes de referencia contemporáneas de las dos plazas se presentan aparte, con autor y licencia. La ficha de cada lugar distingue documentos locales y referencias a una zona o serie. Además de los nueve relatos del comparador, los 187 relatos del catálogo reúnen 119 historias de pueblos, dos de Cíjara, diez sobre las dos plazas y 56 sobre la gestión y la construcción de 49 obras. El catálogo permanece abierto.
 
 ## Fotogrametría, fachadas e historia del agua
 
 * En la ficha de cada lugar, **Relieve y vuelos** permite desplazar un perfil sobre el modelo del terreno derivado de LiDAR. El archivo relaciona 656 fotogramas distintos con sus lugares, con 949 coincidencias por solape. Los identificadores sirven para localizar cada toma en la Fototeca del CNIG.
-* En Entrerríos, Vegaviana y Cíjara, **LiDAR y fotogrametría** añade dos fotogramas rectificados del PNOA de 2022. Elige Comparar, Alternar o Anaglifo. Al tocar un detalle se señala el punto emparejado más cercano. La profundidad fotográfica es relativa. Las cotas del perfil proceden del MDT02.
+* En Entrerríos, Vegaviana y Cíjara, **LiDAR y fotogrametría** añade dos fotogramas rectificados del PNOA de 2022. Elige Comparar, Alternar o Anaglifo. Al tocar un detalle se señala el punto emparejado más cercano. En la vista de pares la profundidad es relativa. La restitución métrica se consulta en **Nube 3D**. Las cotas del perfil proceden del MDT02.
 * En los dos pueblos, **Ayuntamiento** dirige la cámara a la fachada documentada. La iglesia y el ayuntamiento tienen geometría propia. En tercera persona se han revisado el paso, los hombros y la ropa del visitante. El personaje es una creación artística.
 * En **Vivir del agua** se pueden buscar palabras, filtrar por tipo de obra y abrir la fuente de cada relato. Las fechas distinguen el proyecto original y sus modificaciones posteriores.
 

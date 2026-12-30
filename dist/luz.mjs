@@ -71,7 +71,7 @@ function arboleda(trees,dem){
  });
  crowns.castShadow=trunks.castShadow=true;crowns.receiveShadow=true;g.add(crowns,trunks);return g
 }
-export function iniciarGPU(canvas,context,src,bodies,dem,base,flight){
+export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=>{}){
  const renderer=new T.WebGLRenderer({canvas,context,antialias:true,alpha:false});
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,5700);
@@ -111,13 +111,33 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight){
  }
  const tiles=textura(true),plaster=textura(false);
  for(const m of root.children){
-  if(m.name==='Cubiertas'||m.name==='Fachadas'||m.name==='Monumento'){
+  if(m.name==='Cubiertas'||m.name==='Fachadas'||m.name.startsWith('Monumento')){
    const roof=m.name==='Cubiertas',mat=m.material;mat.map=mat.bumpMap=roof?tiles:plaster;
    mat.bumpScale=roof?.047:.012
   }
  }
  const leaves=arboleda(base.trees,dem);if(leaves)scene.add(leaves);
- const figure=flight?avion():caminante();(flight?camera:scene).add(figure);
+ let figure=flight?avion():caminante(),closed=false,mixer;
+ (flight?camera:scene).add(figure);
+ // La escena ligera funciona durante la descarga y si el lector glTF no está disponible.
+ if(!flight)import('./vendor/three/GLTFLoader.js').then(async({GLTFLoader})=>{
+  if(closed)return;
+  const gltf=await new GLTFLoader().loadAsync(new URL('./actor/caminante.glb',import.meta.url).href);
+  const model=gltf.scene;
+  if(closed){dispose(model);return}
+  model.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});
+  const clips=gltf.animations;
+  mixer=new T.AnimationMixer(model);
+  const walk=mixer.clipAction(clips.find(c=>c.name==='Caminar')).play();
+  const idle=mixer.clipAction(clips.find(c=>c.name==='Reposo')).play();
+  model.updatePose=(a,floor)=>{
+   const cycle=a.phase/(2*Math.PI);
+   walk.time=(cycle-Math.floor(cycle))*walk.getClip().duration;
+   walk.weight=a.stride;idle.weight=1-a.stride;idle.time=0;
+   mixer.update(0);model.position.set(a.x,floor+.008,a.y);model.rotation.y=Math.PI-a.yaw
+  };
+  model.visible=false;scene.remove(figure);dispose(figure);figure=model;scene.add(figure);onReady()
+ }).catch(()=>{if(!closed)console.warn('Se mantiene el personaje ligero con marcha capturada.')});
  const light=new T.DirectionalLight('#fff0d3',2.45);
  scene.add(new T.HemisphereLight('#e2efff','#ceb387',1.72),light,light.target);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -169,5 +189,5 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight){
   renderer.shadowMap.autoUpdate=figure.visible&&!flight;
   renderer.render(scene,camera)
  }
- return {draw,close(){light.shadow.dispose();dispose(scene);tiles.dispose();plaster.dispose();renderer.dispose();renderer.forceContextLoss()}}
+ return {draw,close(){closed=true;if(mixer){mixer.stopAllAction();mixer.uncacheRoot(figure)}figure.traverse(o=>o.skeleton?.dispose());light.shadow.dispose();dispose(scene);tiles.dispose();plaster.dispose();renderer.dispose();renderer.forceContextLoss()}}
 }

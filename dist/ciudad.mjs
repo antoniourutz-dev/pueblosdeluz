@@ -8,7 +8,7 @@ export function construir(src,bodies,dem,detalle=true){
  const root=new T.Group(),blocks=new Map(),assets=new Map();
  root.name=src.name||'Pueblos de Luz';
  root.userData={centro:[src.lon,src.lat],cotaOrigen:dem.avg,unidad:'m',ejes:'X este, Y arriba, Z sur',
-  fuente:'Huellas BTN, '+(src.laser?'MDT02 derivado de LiDAR y ':'')+'MDT'+src.step+' © IGN · CC BY 4.0 scne.es',tipo:'Modelo interpretativo actual. Cubiertas, alturas y fachadas estimadas.'};
+  fuente:'Huellas BTN, '+(src.laser?'MDT02 derivado de LiDAR y ':'')+'MDT'+src.step+' © IGN · CC BY 4.0 scne.es',tipo:'Modelo interpretativo. Alturas estimadas con retornos de clase 6 o tipología. Huecos y cubiertas interpretados.',alturasPorRetornos:bodies.filter(o=>o.medida).length};
  function add(label,q,c,offset=0,zone=''){
   const key=label+zone;
   if(!blocks.has(key))blocks.set(key,{label,v:[],color:[],uv:[],zone});
@@ -55,7 +55,7 @@ export function construir(src,bodies,dem,detalle=true){
    const label=b.special?'Monumento':s.wall||s.side?'Fachadas':'Cubiertas';
    let q=s.q;
    if(s.wall)q=q.map(([x,y,z])=>[x,y,z===0?minZ-.15:z]);
-   add(label,q,s.albedo||s.col,alt);
+   add(label,q,s.albedo||s.col,alt,b.pieza?' · '+b.pieza:'');
    if(detalle&&s.wall&&center<590)openings(s,alt,zone,center<145)
   }
  }

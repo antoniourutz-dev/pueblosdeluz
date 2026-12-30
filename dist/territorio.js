@@ -7,7 +7,7 @@ const paresVuelo={
 const compararFuente='https://fototeca.cnig.es/fototeca/';
 const notaLaser='https://pnoa.ign.es/pnoa-lidar/segunda-cobertura';
 function leerPaisaje(i){
- return btn('terreno/'+i,paresVuelo[i]?'LiDAR y fotogrametría':'Relieve y vuelos','layers')
+ return verNube(i)+btn('terreno/'+i,paresVuelo[i]?'Par estéreo':'Relieve y vuelos','layers')
 }
 function referenciaArquitectura(i){
  if(![14,44].includes(i))return '';
@@ -62,7 +62,7 @@ function estereo(i){
 function terrenoPage(i){
  const d=lugares[i],p=paresVuelo[i],all=vuelosArchivo[i]||[];
  return wrap(`<div class="sectionhead compact vhead"><h1>${d.name}</h1>${btn(fichaLugar(i),'Abrir ficha','book','bare')}</div>
- <div class="toolbar tripnav"><select id="whereRelieve" aria-label="Lugar del estudio">${destino(i)}</select>${btn('visita/'+i,'A pie','people','solid')}${btn('vuelo/'+i,'Avioneta','cube')}${btn('vuelos/'+i,'Ortofotos','layers','bare')}${descargaModelo(i)}</div>
+ <div class="toolbar tripnav"><select id="whereRelieve" aria-label="Lugar del estudio">${destino(i)}</select>${verNube(i)}${btn('visita/'+i,'A pie','people','solid')}${btn('vuelo/'+i,'Avioneta','cube')}${btn('vuelos/'+i,'Ortofotos','layers','bare')}${descargaModelo(i)}</div>
  <div class="accionesPares">${Object.keys(paresVuelo).map(k=>`<a href="#terreno/${k}" ${+k===i?'aria-current="page"':''}>${nombreLugar(+k)}</a>`).join('')}</div>
  ${estereo(i)}
  <section class="analisis">${tag('Perfil del terreno · PNOA LiDAR')}<h2>Una sección de ${d.name}</h2>

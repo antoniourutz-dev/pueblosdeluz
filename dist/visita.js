@@ -8,7 +8,7 @@ function visitPage(i,flight,ruta=null){
  ${guia(i,ruta,flight)}
  <div class="escala">${flight?'':'<div class="camaras" role="group" aria-label="Cámara a pie"><button data-persona="1">Primera persona</button><button data-persona="3">Tercera persona</button></div>'}
  ${pilotos[i]?'<button id="mirador" class="btn outline">'+pilotos[i].nombre+'</button>':''}
- ${pilotos[i]?.plaza?'<button id="plaza" class="btn outline">Ayuntamiento</button>':''}${leerPaisaje(i)}${descargaModelo(i)}<small id="renderer">Vista ligera</small></div>
+ ${i===63&&flight?'<button id="compuertas" class="btn outline">Aliviadero y centrales</button>':''}${pilotos[i]?.plaza?'<button id="plaza" class="btn outline">Ayuntamiento</button>':''}${leerPaisaje(i)}${descargaModelo(i)}<small id="renderer">Vista ligera</small></div>
  ${flight?`<div class="flytime" aria-label="Fecha del paisaje"><button data-era="-1" aria-pressed="true">Actual</button>${series.map(([year,name],n)=>`<button data-era="${n}" title="${name}" aria-pressed="false">${year}</button>`).join('')}</div>`:''}
  <div id="explore" class="explore"><canvas id="gpu" hidden aria-hidden="true"></canvas><canvas id="pov" tabindex="0" aria-label="${flight?'Vuelo con avioneta':'Paseo en primera o tercera persona'}. Usa las flechas o los mandos de pantalla."></canvas>
  <div class="hud"><b id="callout">${flight?'Avioneta':'A pie'} · ${d.name}</b><span id="instrument"></span></div>
@@ -23,6 +23,7 @@ function visitPage(i,flight,ruta=null){
  <div class="columns"><div><h2>${flight?'Pilota la avioneta':'Pasea por las calles'}</h2><p>${flight?'Elige una fecha para ver la misma zona en distintos vuelos del IGN. Pulsa Volar para avanzar. Gira a izquierda o derecha con las flechas y cambia la altura con ↑ y ↓. Con + y − regulas la velocidad. Dar una vuelta activa el vuelo circular con la cámara dirigida al centro.':'Usa ↑ y ↓ para caminar y ← y → para girar. Con W, A, S y D puedes avanzar, desplazarte de lado y retroceder. Si pulsas Caminar, avanzarás hasta que pares o encuentres una fachada.'} Arrastra para mirar. Toca el plano para cambiar de posición. Con calidad automática recuperas el detalle al detenerte.</p><div id="stops" class="actions"></div></div>
  <div><h2>${d.zona}</h2><p>${d.texto||d.arquitectura}</p><small>${flight?'El relieve usa el modelo digital del terreno del IGN donde está disponible y curvas de nivel como alternativa. Las imágenes históricas se muestran sobre un plano.':'La cámara acelerada sigue el terreno. La vista ligera a pie usa un plano salvo en la coronación de Cíjara.'} Fachadas, cubiertas, alturas y vegetación aproximadas. El color azul destaca trazados de agua de la cartografía actual, que incluye obras de distintas épocas.</small>
  ${refs('ign',d.tipo?refObra(d):d.fuentes.slice(0,1))}</div></div>
+ ${!flight?`<details class="metodoNube"><summary>El visitante y su movimiento</summary><p>El personaje representa a un visitante. La versión WebGL usa una malla con 24 huesos, ropa y sombrero. La vista ligera reproduce las mismas articulaciones con geometría simplificada.</p><small>Marcha adaptada de ${href('https://github.com/rai-opensource/hold','HOLD · RAI Institute y Boston Dynamics')}, S0_normal_walk_0, fotogramas 407–534 y 16–164, ${href('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}. Malla adaptada de ${href('https://grab3d.com/models/characters/man-base-character/','Man Base Character · Grab3D')}, CC0.</small></details>`:''}
  ${obrasDe(d)}`)
 }
 // La calidad se mantiene durante la sesión. Las medidas permanecen en el dispositivo.
@@ -260,7 +261,7 @@ function setupVisit(i,flight){
    if(!gl)return;
    const {iniciarGPU}=await import('./luz.mjs');
    if(!alive||gl.isContextLost())return;
-   gpu=iniciarGPU(layer,gl,src,bodies,terrenoIGN(src),currentScene,flight);
+   gpu=iniciarGPU(layer,gl,src,bodies,terrenoIGN(src),currentScene,flight,refresh);
    layer.addEventListener('webglcontextlost',()=>{if(alive){dropGPU();refresh()}},{once:true});
    refresh()
   }catch{dropGPU();refresh()}
@@ -274,7 +275,7 @@ function setupVisit(i,flight){
    if(!src.tiles&&!src.dem&&!data.photo)throw Error('datos');
    const originals=meshTown(src);bodies=hitos(src,originals);indexar();engine=createScene(canvas,src,bodies,data.photo,water.checked,flight);
    let count=src.water.filter(w=>/ACEQUIA/.test(w.sub)&&!w.buried&&w.p.some(([u,v])=>Math.max(Math.abs(u),Math.abs(v))<950)).length;
-   report.textContent=originals.length+' volúmenes · '+count+' tramos de acequia'+(src.detail?' · PNOA alta resolución':data.photo?' · PNOA':' · Sin ortofoto')+(src.laser?' · LiDAR · MDT02':src.dem?' · MDT'+String(src.step).padStart(2,'0'):'')+(src.partial?' · Cobertura parcial':'')+(bodies.length?'':' · Sin huellas de edificios');
+   report.textContent=originals.length+' volúmenes · '+originals.filter(o=>o.medida).length+' alturas LiDAR · '+count+' tramos de acequia'+(src.detail?' · PNOA alta resolución':data.photo?' · PNOA':' · Sin ortofoto')+(src.laser?' · LiDAR · MDT02':src.dem?' · MDT'+String(src.step).padStart(2,'0'):'')+(src.partial?' · Cobertura parcial':'')+(bodies.length?'':' · Sin huellas de edificios');
    if(!src.ign)$('.flightcredit').innerHTML='© OpenStreetMap · OpenFreeMap · PNOA © IGN';
    const marks=[],seen=new Set();
    function mark(label,x,y){
@@ -293,6 +294,10 @@ function setupVisit(i,flight){
    }
    currentScene=engine;
    if($('#mirador'))$('#mirador').onclick=()=>{reset();panel.scrollIntoView({block:'center'})};
+   if($('#compuertas'))$('#compuertas').onclick=()=>{
+    reset();Object.assign(cam,{x:-125,y:232,z:126,yaw:.49,tilt:.43});
+    panel.scrollIntoView({block:'center'});refresh()
+   };
    if($('#plaza'))$('#plaza').onclick=()=>{
     reset();
     let [x,y,yaw]=pilotos[i].plaza;
@@ -310,6 +315,7 @@ function setupVisit(i,flight){
     if(was!==initial&&was!==engine)was.dispose(false);
     historic=n>=0?series[n][0]:false;if(routeInfo)epocaRuta={ruta:routeInfo.id,era:n};
     water.parentElement.hidden=!!historic;
+    if($('#compuertas'))$('#compuertas').hidden=!!historic;
     if($('#mirador'))$('#mirador').hidden=!!historic;
     if($('#plaza'))$('#plaza').hidden=!!historic;
     if($('.descarga3d'))$('.descarga3d').hidden=!!historic;$('#heightControl').hidden=!!historic||!engine.relief;
