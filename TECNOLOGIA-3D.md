@@ -1,5 +1,38 @@
 # Pueblos de Luz · Realismo y fluidez
 
+## Séptima versión · 30 de diciembre de 2026
+
+### Dos núcleos transitables
+
+| Zona de 425 × 425 m | Cubiertas con alturas de las dos nubes | Triángulos de cubierta | Copas estimadas | Bytes comprimidos de geometría adicional |
+| --- | ---: | ---: | ---: | ---: |
+| Entrerríos | 258 | 49.422 | 280 | 421.602 |
+| Vegaviana | 189 | 34.114 | 366 | 321.981 |
+
+El suelo reúne 385 × 385 vértices por zona, espaciados unos 1,11 m. El MDT02 aporta la base. Se admiten retornos de suelo de clase 2 a menos de 70 cm de esa base y puntos fotogramétricos a menos de 38 cm, con un peso inferior. Se suavizan las diferencias y se enlaza el borde con la malla exterior. El visitante consulta la cota interpolada sobre cada triángulo. Los escalones y bordillos pequeños pueden quedar suavizados.
+
+En cada huella BTN se exigen al menos cinco retornos de edificio y ocho puntos fotogramétricos. Se descartan discrepancias de mediana superiores a dos metros, se densifica el perímetro y se interpola la altura tomando vecinos cercanos de ambos levantamientos. Se recorta la triangulación al contorno. Cada huella puede ser parte de un mismo edificio. Se mantienen los hitos ya modelados y una geometría simplificada donde faltan observaciones fiables. La vegetación se deduce de máximos locales de clase 5. Las posiciones de los troncos son aproximadas.
+
+Se usa la ortofoto central de 1.600 × 1.600 píxeles para el terreno y las cubiertas, también en los GLB. Los alzados se interpretan con detalle geométrico y materiales. La captura aérea no permite deducir todas las puertas y ventanas. Se aplican las limitaciones de calibración y fechas de la sexta versión, incluida la focal estimada de Entrerríos. Derivados de BTN, MDT02 y PNOA © IGN, CC BY 4.0 [scne.es](https://www.ign.es/web/ign/portal/politica-datos).
+
+### Reproducción y validación
+
+* Para regenerar `dist/mallas`, instalar NumPy, SciPy, shapely ≥ 2.1, pyproj, laspy y lazrs y ejecutar `python3 scripts/mallar.py /ruta/laz`. El directorio debe contener los cuatro LAZ de las nubes centrales con prefijos `Entrerrios-` y `Vegaviana-` seguidos de `LiDAR.laz` o `Fotogrametria-2022.laz`. Los datos comprimidos ya se incluyen para usar el visor sin los LAZ.
+* `node scripts/check.mjs` comprueba las vistas y 7.786 posiciones a intervalos de hasta 20 cm en los diez trazados. Comprueba los edificios y los centros de los árboles de la escena, junto con la correspondencia entre ida y vuelta. Es una prueba del modelo virtual.
+* `mkdir -p glb && node scripts/modelos.mjs glb --plazas` exporta las dos escenas. Ambas han pasado glTF Validator de Khronos sin errores ni avisos. La ejecución sin filtro comprobó la estructura de los 111 GLB.
+* WebGL 2 alterna entre 8.192, 32.768 y 294.912 triángulos para el terreno central. La vista ligera dibuja terreno simplificado y aplica una proyección afín de la ortofoto sobre las cubiertas en vuelo. El modo automático ajusta la calidad durante el desplazamiento y recupera detalle al parar.
+
+### Rendimiento observado
+
+Servir la raíz del repositorio con `python3 -m http.server 8000`. Abrir la [prueba sincronizada corta](http://localhost:8000/scripts/prueba-mallas.html#corto) en primer plano. Se ejecuta en Canvas, con ahorro forzado y una ventana de 1.172 × 592 píxeles CSS. La prueba mide 24 imágenes por modo después de cuatro de calentamiento. En el navegador remoto se observaron 60 fps sin escena y los siguientes resultados en las plazas.
+
+| Plaza | A pie | En vuelo | Mediana de la llamada de dibujo a pie / vuelo |
+| --- | ---: | ---: | ---: |
+| España | 1,4 fps | 3,1 fps | 11,1 / 13,4 ms |
+| José Luis Fernández del Amo | 1,0 fps | 1,1 fps | 12,8 / 11,7 ms |
+
+La [prueba por lotes](http://localhost:8000/scripts/prueba-mallas.html#coste) toma 75 muestras tras 15 de calentamiento, sin sincronizar la presentación, en la plaza y primera calle de cada pueblo. Con detalle medio a pie y bajo en vuelo, las medianas de dibujo variaron entre 8,8 y 18,8 ms y el percentil 95 entre 169,6 y 451,3 ms. Medir solo la llamada de dibujo excluye esperas entre imágenes y trabajo diferido del navegador. La cadencia observada es insuficiente. La causa de las pausas sigue pendiente de aislar. El entorno de prueba carecía de WebGL 2. Faltan pruebas de fluidez con GPU física y en móviles reales.
+
 ## Sexta versión · 30 de diciembre de 2026
 
 ### Qué se mide

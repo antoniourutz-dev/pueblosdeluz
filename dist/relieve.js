@@ -59,6 +59,9 @@ function generarRelieve(src){
 // Rasterización de la malla con textura corregida en perspectiva y búfer de profundidad.
 function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
  const w=buf.width,h=buf.height,px=new Uint32Array(buf.data.buffer),kx=w/W,ky=h/H;
+ const near=model.cerca?.12:1;
+ const pavimento=model.cerca&&fine?granoPiedra():null;
+ const rapido=model.cerca&&model.level<2;
  const projected=model.projected??=model.points.map(()=>new Float64Array(10));
  for(let k=0;k<projected.length;k++){
   const p=model.points[k],q=view(p),s=screen(q),d=q[2],r=projected[k];
@@ -68,18 +71,18 @@ function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
  let start=clamp(Math.round(h/2-focal*Math.tan(tilt)*ky),0,h);
  px.fill(0xffc7e0e2,start*w);px.fill(0,0,start*w);
  function triangle(A,B,C){
-  if(A[2]<1||B[2]<1||C[2]<1){
+  if(A[2]<near||B[2]<near||C[2]<near){
    // La cámara al nivel de la coronación corta varias celdas del MDT.
    // Recortar en 3D antes de dividir por la profundidad evita huecos junto al muro.
-   if(A[2]<1&&B[2]<1&&C[2]<1)return;
+   if(A[2]<near&&B[2]<near&&C[2]<near)return;
    const poly=[A,B,C],cut=[];
    for(let j=0;j<3;j++){
     const a=poly[j],b=poly[(j+1)%3];
-    if(a[2]>=1)cut.push(a);
-    if((a[2]<1)===(b[2]<1))continue;
-    const t=(1-a[2])/(b[2]-a[2]),at=k=>a[k]+(b[k]-a[k])*t;
-    const p=screen([at(6),at(7),1]);
-    cut.push([p[0]*kx,p[1]*ky,1,1,at(8),at(9)])
+    if(a[2]>=near)cut.push(a);
+    if((a[2]<near)===(b[2]<near))continue;
+    const t=(near-a[2])/(b[2]-a[2]),at=k=>a[k]+(b[k]-a[k])*t;
+    const p=screen([at(6),at(7),near]);
+    cut.push([p[0]*kx,p[1]*ky,near,1/near,at(8)/near,at(9)/near])
    }
    for(let k=2;k<cut.length;k++)triangle(cut[0],cut[k-1],cut[k]);
    return
@@ -99,6 +102,27 @@ function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
     let tx=(A[4]*u+B[4]*v+C[4]*t)*z,ty=(A[5]*u+B[5]*v+C[5]*t)*z;
     let val=tex[((ty|0)<<11)+(tx|0)];
     if(fine&&tx>=896&&ty>=896&&tx<1152&&ty<1152)val=fine[Math.floor((ty-896)*6.25)*1600+Math.floor((tx-896)*6.25)];
+    if(rapido&&pavimento&&z<24&&tx>896&&ty>896&&tx<1152&&ty<1152){
+     const u=(tx-896)*106.25,v=(ty-896)*106.25;
+     const r=val&255,g=(val>>8)&255,b=(val>>16)&255;
+     const ratio=(24-z)*.035;
+     const k=r+4>g?ratio:ratio*.08;
+     const noise=pavimento[((v&255)<<8)+(u&255)]*ratio;
+     val=0xff000000|Math.max(0,Math.min(255,r+(175-r)*k+noise))|
+      (Math.max(0,Math.min(255,g+(163-g)*k+noise))<<8)|(Math.max(0,Math.min(255,b+(146-b)*k+noise))<<16)
+    }else if(pavimento&&!rapido&&z<26&&tx>896&&ty>896&&tx<1151.84&&ty<1151.84){
+     const u=(tx-896)*6.25,v=(ty-896)*6.25,i=(u|0)+1600*(v|0);
+     const p=u%1,q=v%1,du=1-p,dv=1-q;
+     const a=fine[i],b=fine[i+1],c=fine[i+1600],d=fine[i+1601];
+     const red=(((a&255)*du+(b&255)*p)*dv+((c&255)*du+(d&255)*p)*q);
+     const green=(((a>>8&255)*du+(b>>8&255)*p)*dv+((c>>8&255)*du+(d>>8&255)*p)*q);
+     const blue=(((a>>16&255)*du+(b>>16&255)*p)*dv+((c>>16&255)*du+(d>>16&255)*p)*q);
+     const factor=Math.min(1,(26-z)*.060);
+     const texel=pavimento[(((v*17)|0)&255)*256+(((u*17)|0)&255)];
+     const k=factor*Math.min(.75,Math.max(0,(6+red-green)*.095));
+     const g=texel*factor*(k+.12);
+     val=0xff000000|Math.max(0,Math.min(255,red+(177-red)*k+g))|(Math.max(0,Math.min(255,green+(163-green)*k+g))<<8)|(Math.max(0,Math.min(255,blue+(143-blue)*k+g))<<16)
+    }
     if(z>610){let fade=Math.min(1,(z-610)/1050),l=1-fade;val=0xff000000|((val&255)*l+226*fade)|(((val>>8&255)*l+224*fade)<<8)|(((val>>16&255)*l+199*fade)<<16)}
     px[j]=val;zbuf[j]=inv
    }
@@ -107,6 +131,22 @@ function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
  const N=model.N;
  for(let j=0;j<N*(N-1);j++)if(j%N<N-1){
   const A=projected[j],B=projected[j+1],C=projected[j+N],D=projected[j+N+1];
-  triangle(A,B,D);triangle(A,D,C)
+  if(A[2]<near&&B[2]<near&&C[2]<near&&D[2]<near)continue;
+  triangle(A,B,C);triangle(B,D,C)
  }
+}
+
+let baldosa;
+function granoPiedra(){
+ if(baldosa)return baldosa;
+ baldosa=new Int8Array(65536);
+ let seed=2131;
+ for(let v=0;v<256;v++)for(let u=0;u<256;u++){
+  const y=v>>4,x=(u+(y%2)*16)&255;
+  seed=seed*16807%2147483647;
+  const tono=(Math.sin(y*17+(x>>5)*.8)*9+Math.cos((x>>5)*4+2*y)*3);
+  const junta=v%16===0||x%32===0?-33:v%16===1||x%32===1?10:0;
+  baldosa[v*256+u]=tono+junta+seed/2147483647*23-12
+ }
+ return baldosa
 }

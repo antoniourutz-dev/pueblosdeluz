@@ -83,5 +83,5 @@ function seguirPersona(cam,phase,stride,blocked){
  // Al arrimarse a una pared se acerca la cámara y se oculta la figura si ya no hay espacio.
  d=Math.max(0,d-.12);
  if(d<1.38)return cam;
- return {...cam,x:cam.x-u*d,y:cam.y-v*d,z:1.55+d*.18,tilt:clamp(cam.tilt+.15,-.055,.44),avatar:{x:cam.x,y:cam.y,yaw:cam.yaw,phase,stride}}
+ return {...cam,x:cam.x-u*d,y:cam.y-v*d,z:1.55+d*.18,tilt:clamp(cam.tilt+(cam.sueloReal?.24:.15),-.055,.44),avatar:{x:cam.x,y:cam.y,yaw:cam.yaw,phase,stride}}
 }

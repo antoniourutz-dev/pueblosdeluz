@@ -33,6 +33,8 @@ function meshTown(src){
   let [x,y]=centerOf(p),r=Math.max(...p.map(a=>Math.hypot(a[0]-x,a[1]-y))),s=Math.abs(Math.floor(x*19+y*13)),church=b.kind.includes('edi_rel'),ind=b.kind.includes('ins_ind'),h=b.h===4&&!ind?(s%7===0?6.1:3.55):b.h;
   const medida=typeof alturasLaser!=='undefined'&&alturasLaser[src.id]?.[b.fid];
   if(medida)h=medida[0]/10;
+  const tin=src.malla?.roofs.get(b.fid);
+  if(tin)h=Math.max(1.15,tin.alero-src.malla.height(x,y));
   let roof=ind?'#b5aea2':['#bd6744','#ca7552','#ae573d','#c46645','#b9795d','#d49368'][s%6],wall=church?'#deb68c':['#fff7e6','#f8f1de','#fffaf1','#f6e5ca','#fcefd6'][s%5],faces=[];
   let tops=p.map(a=>[...a,h]),corners=p.map(a=>[...a,0]);
   for(let j=0;j<p.length;j++){
@@ -40,14 +42,16 @@ function meshTown(src){
    faces.push({q:[corners[j],corners[k],tops[k],tops[j]],col:dark(wall,light),albedo:wall,wall:true,l,h,s:s+j,ind,church})
   }
   const edge=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]);
-  if(p.length===4&&r<40&&Math.abs(edge(0,1)-edge(2,3))<1.6&&Math.abs(edge(0,3)-edge(1,2))<1.6){
+  if(tin){
+   faces.push({q:tops,col:roof,photo:true})
+  }else if(p.length===4&&r<40&&Math.abs(edge(0,1)-edge(2,3))<1.6&&Math.abs(edge(0,3)-edge(1,2))<1.6){
    let i=edge(0,1)>edge(1,2)?0:1,[A,B,C,D]=tops.slice(i).concat(tops.slice(0,i));
    let lift=medida?clamp((medida[1]-medida[0])/10,.04,4):clamp(Math.min(edge(0,1),edge(1,2))*.18,.36,2.1);
    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,h+lift];
    let U=mid(D,A),V=mid(B,C);
    faces.push({q:[D,A,U],col:dark(wall,.89),side:true},{q:[B,C,V],col:dark(wall,.8),side:true},{q:[A,B,V,U],col:roof},{q:[U,V,C,D],col:dark(roof,.79)})
   }else faces.push({q:tops,col:roof})
-  buildings.push({x,y,h,r,p,faces,fid:b.fid,medida})
+  buildings.push({x,y,h,r,p,faces,fid:b.fid,medida,tin})
  }
  return buildings
 }
@@ -103,8 +107,12 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
  const ctx=canvas.getContext('2d',{alpha:false});
  let ground=buildSurface(src,buildings,photo,waterOn,flight),lastW=0,lastH=0,buf,base=document.createElement('canvas'),baseCtx=base.getContext('2d',{alpha:true});
  const deck=!flight&&src.id===63&&!!src.dem;
- const relief=(flight||deck)&&!src.archive?(src.dem?terrenoIGN(src):generarRelieve(src)):null;let zbuf;
- const fog=[226,224,199],trees=photo&&!src.archive?grove(ground,src):[],crowns=flight?[]:Array.from({length:6},(_,i)=>crown(i)),objects=buildings.concat(trees);
+ const relief=(flight||deck||src.malla)&&!src.archive?(src.dem?terrenoIGN(src):generarRelieve(src)):null;let zbuf;
+ const fog=[226,224,199],trees=src.malla?[...src.malla.trees,...(photo?grove(ground,src).filter(b=>Math.max(Math.abs(b.x),Math.abs(b.y))>200):[])]:photo&&!src.archive?grove(ground,src):[],crowns=src.malla?Array.from({length:6},(_,i)=>encina(i,flight)):flight?[]:Array.from({length:6},(_,i)=>crown(i)),objects=buildings.concat(trees);
+ const iconos=src.malla?crowns.map(tile=>{
+  const c=document.createElement('canvas');c.width=c.height=72;
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(tile,0,0,72,72);return c
+ }):null;
  const textures=new Map();
  function material(kind){
   if(textures.has(kind))return textures.get(kind);
@@ -128,12 +136,28 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
   for(let n=0;n<15000;n++){g.fillStyle=n%2?'#ffffff24':'#16130b20';g.fillRect(rand()*256,rand()*256,1,1+rand()*2)}
   const pat=ctx.createPattern(a,'repeat');textures.set(kind,pat);return pat
  }
- let roads=[],rx=Infinity,ry=Infinity;
+ let roads=[],rx=Infinity,ry=Infinity,local;
+ // Un anillo poco denso en el horizonte y muestras de suelo próximas al visitante.
+ function sueloLocal(x,y,level){
+  const cx=Math.round(x/12)*12,cy=Math.round(y/12)*12;
+  if(local&&cx===local.cx&&cy===local.cy&&level===local.level)return local;
+  const r=[14,19,30][level],N=2*r+1,points=[];
+  const eje=Array.from({length:N},(_,k)=>{
+   const m=Math.abs(k-r),a=m/r;
+   return Math.sign(k-r)*(m*[2.0,1.56,1.1][level]+Math.pow(a,5)*234+Math.pow(a,24)*560)
+  });
+  for(const u of eje)for(const v of eje){
+   const X=cx+v,Y=cy+u;
+   points.push([X,Y,relief.height(X,Y),1024+X*2048/3400,1024+Y*2048/3400])
+  }
+  return local={cx,cy,level,N,points,cerca:true}
+ }
  function draw(cam){
   const W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return;
-  const level=cam.quality??2,device=Math.min([.76,1.1,1.6][level],window.devicePixelRatio||1);
+  const level=cam.quality??2,device=Math.min(cam.ahorro?.56:[.76,1.1,1.6][level],window.devicePixelRatio||1);
   // Presupuesto de píxeles en ambos ejes, también en orientación vertical.
-  const tw=Math.max(1,Math.round(W*Math.min(1,[496,704,900][level]/W,[570,760,1024][level]/H)));
+  const limits=cam.ahorro?[336,400,480]:src.malla&&!flight?[370,532,924]:[496,704,900];
+  const tw=Math.max(1,Math.round(W*Math.min(1,limits[level]/W,[510,665,1024][level]/H)));
   if(lastW!==W||lastH!==H||base.width!==tw||canvas.width!==Math.round(W*device)||canvas.height!==Math.round(H*device)){
    lastW=W;lastH=H;canvas.width=Math.round(W*device);canvas.height=Math.round(H*device);
    base.width=tw;base.height=Math.max(1,Math.round(tw*H/W));
@@ -153,7 +177,7 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
   // Muestreo inverso de una ortofoto georreferenciada. Se calcula un incremento por línea de pantalla.
   let BW=base.width,BH=base.height,px=new Uint32Array(buf.data.buffer),ratio=W/BW,m=2048/3400,start=BH,tex=ground.pixels,fine=ground.fine;
   if(terrain){
-   pintarTerreno(level<2&&cam.z>=105?relief.light:relief,buf,tex,view,screen,W,H,zbuf,cam.tilt,f,fine);start=0
+   pintarTerreno(src.malla&&!flight?sueloLocal(X,Y,level):level<2&&(cam.z>=105||src.malla)?relief.light:relief,buf,tex,view,screen,W,H,zbuf,cam.tilt,f,fine);start=0
   }else for(let row=0;row<BH;row++){
    let a=((row+.5)*ratio-mid)/f,den=s+a*c;if(den<=0)continue;
    if(start===BH)start=row;
@@ -167,8 +191,9 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    }
   }
   if(start<BH){baseCtx.putImageData(buf,0,0);ctx.drawImage(base,0,start,BW,BH-start,0,start*H/BH,W,H-start*H/BH)}
-  function face(p,col,line=0,skin=null){
-   let q=p.map(view),near=.16;
+  function face(p,col,line=0,skin=null,roof=null){
+   const near=.16;
+   let q=p.map(view);
    if(q.every(a=>a[2]<near))return;
    if(q.some(a=>a[2]<near)){
     let cut=[];for(let i=0;i<q.length;i++){
@@ -179,6 +204,19 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    let points=q.map(screen);if(points.every(a=>a[0]<0)||points.every(a=>a[0]>W)||points.every(a=>a[1]<0)||points.every(a=>a[1]>H))return;
    ctx.beginPath();for(let j=0;j<points.length;j++)ctx[j?'lineTo':'moveTo'](...points[j]);ctx.closePath();
    ctx.fillStyle=col;ctx.fill();
+   if(roof&&src.detail){
+    // Proyección afín por cubierta para la vista de bajo consumo.
+    const {x,y,h}=roof;
+    const a=screen(view([x,y,h])),b=screen(view([x+1,y,h])),d=screen(view([x,y+1,h]));
+    const sx=(b[0]-a[0])*425/1600,sy=(b[1]-a[1])*425/1600;
+    const tx=(d[0]-a[0])*425/1600,ty=(d[1]-a[1])*425/1600;
+    const u=x*1600/425+800,v=y*1600/425+800;
+    if(Math.abs(sx*ty-tx*sy)>.002){
+     ctx.save();ctx.clip();ctx.transform(sx,sy,tx,ty,a[0]-sx*u-tx*v,a[1]-sy*u-ty*v);
+     const r=roof.r*4.8+3;
+     ctx.drawImage(src.detail,u-r,v-r,2*r,2*r,u-r,v-r,2*r,2*r);ctx.restore()
+    }
+   }
    if(skin&&points.length===4&&p.length===4&&q.every(v=>v[2]>1)){
     const [A,B,C,D]=points,[a,b,,d]=p,unit=skin==='stone'?12:skin==='brick'?1.34:2.4;
     const sx=unit/(256*Math.max(.2,Math.hypot(b[0]-a[0],b[1]-a[1]))),sy=unit/(256*Math.max(.2,d[2]-a[2]));
@@ -189,7 +227,7 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    }
    if(line){ctx.lineWidth=line;ctx.strokeStyle='#55331a42';ctx.stroke()}return true
   }
-  if(!flight&&!aboveDeck){
+  if(!flight&&!aboveDeck&&!src.malla){
    if(Math.hypot(X-rx,Y-ry)>22){rx=X;ry=Y;roads=pathDetail(src,X,Y)}
    const asphalt=ctx.createLinearGradient(0,horizon,0,Math.max(horizon+1,H));
    asphalt.addColorStop(0,'#c7beb0');asphalt.addColorStop(.38,'#a39c90');asphalt.addColorStop(1,'#847d72');
@@ -210,12 +248,19 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
   for(let b of objects){
    let dx=b.x-X,dy=b.y-Y,dist2=dx*dx+dy*dy;
    if(dist2>range2||aboveDeck&&b.special)continue;
+   if(src.malla&&level<2){
+    if(!flight&&b.tree&&dist2>16900)continue;
+    if(b.special&&b.r<.18&&dist2>2900)continue;
+    if(cam.ahorro&&(b.special&&b.r<.63&&dist2>1600||b.tree&&dist2>(flight?28900:6700)))continue;
+    if(cam.ahorro&&flight&&cam.z>=60&&dist2>105625&&!b.special)continue;
+    if(!flight&&dist2>1600&&dx*v-dy*u < -b.r-14)continue
+   }
    if(terrain&&b.alt==null)b.alt=b.anchor?(src.id===63?0:relief.height(...b.anchor)):relief.height(b.x,b.y);
    groundZ=terrain?b.alt:0;
    const lo=b.z??0,midZ=(lo+b.h)/2,radius=b.r+Math.abs(b.h-lo)*.5;
    let [x,y,z]=view([b.x,b.y,midZ]);
    if(z<-radius||Math.abs(x)>z*W/(2*f)+radius*2||Math.abs(y)>z*H/(2*f)+radius*2||z>(flight?1450:490))continue;
-   if(terrain&&z>1&&!b.special){
+   if(terrain&&z>1&&!b.special&&!b.tree&&!src.malla){
     const [sx,sy]=screen([x,y,z]),j=Math.floor(sx*BW/W)+Math.floor(sy*BH/H)*BW;
     if(sx>=0&&sy>=0&&sx<W&&sy<H&&zbuf[j]>1/(z-1))continue
    }
@@ -224,8 +269,9 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
   show.sort((a,b)=>Number(!!b[0].muro)-Number(!!a[0].muro)||b[1]-a[1]);
   // Las sombras se proyectan sobre el suelo, incluidas las aceras, antes de dibujar las casas.
   if(!flight){
-   for(const [b,d] of show){
-    if(d>shadowLimit)continue;
+   for(const [b,d,alt] of show){
+    groundZ=alt;
+    if(d>shadowLimit||src.malla&&d>(level===2?75:35))continue;
     if(b.tree){
      if(!b.shadow)b.shadow=Array.from({length:12},(_,k)=>{
       const a=k*Math.PI/6;
@@ -247,10 +293,14 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    groundZ=alt;
    ctx.globalAlpha=clamp(1-(d-(flight?740:205))/(flight?660:280),0,1);if(!ctx.globalAlpha)continue;
    if(b.tree){
-    let a=view([b.x,b.y,0]);if(a[2]<.65)continue;
+    let a=view([b.x,b.y,0]);if(a[2]<.65||b.medido&&!flight&&d<1.6)continue;
     let [x,y]=screen(a),h=f*b.h/a[2];
-    if(flight){ctx.fillStyle='#455a31';ctx.beginPath();ctx.ellipse(x,y-h*.52,h*.46,h*.36,0,0,Math.PI*2);ctx.fill()}
-    else ctx.drawImage(crowns[b.n],x-h*.42,y-h,.84*h,h);
+    if(src.malla&&flight){
+     const ytop=screen(view([b.x,b.y,b.h*.63]))[1],w=h*.94;
+     if(x+w*.5<0||x-w*.5>W||ytop+w<0||ytop-w>H)continue;
+     ctx.drawImage(w<82?iconos[b.n]:crowns[b.n],x-w*.5,ytop-w*.43,w,w*.86)
+    }else if(flight){ctx.fillStyle='#455a31';ctx.beginPath();ctx.ellipse(x,y-h*.52,h*.46,h*.36,0,0,Math.PI*2);ctx.fill()}
+    else if(x+h*.42>=0&&x-h*.42<=W&&y>=0&&y-h<=H)ctx.drawImage(iconos&&h<82?iconos[b.n]:crowns[b.n],x-h*.42,y-h,.84*h,h);
     continue
    }
    for(let side of b.faces){
@@ -270,8 +320,34 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
     }
     if(b.special&&side.side&&cross2(A,B,[X,Y])>=0&&src.id!==63)continue;
     let skin=null;
-    if(level>0&&side.side&&b.special)skin=src.id===63?'stone':side.albedo==='#ad6249'?'brick':side.albedo==='#403529'||side.albedo==='#4e3725'?'wood':side.albedo==='#f5ecd7'?'lime':null;
+    if(level>0&&side.side&&b.special&&(!src.malla||level===2||d<38))skin=src.id===63?'stone':side.albedo==='#ad6249'?'brick':side.albedo==='#403529'||side.albedo==='#4e3725'?'wood':side.albedo==='#f5ecd7'?'lime':null;
     else if(level===2&&d<42&&side.wall)skin='lime';
+    if(side.photo&&flight&&terrain){
+     if(level<2&&d>185){face(q,col);continue}
+     if(level<2&&src.detail){
+      const a=view([b.x,b.y,b.h]);
+      if(a[2]>Math.max(3,1.8*b.r)){
+       const [xo,yo]=screen(a),r=recorteTejado(b,src.detail);
+       // Derivada de la proyección en el centro de la cubierta.
+       const len=425/1600*f/a[2],ax=a[0]/a[2],ay=a[1]/a[2];
+       const sx=len*(u-ax*v*c),tx=len*(v+ax*u*c),sy=-len*v*(s+ay*c),ty=len*u*(s+ay*c);
+       const dx=r.x-800-b.x*1600/425,dy=r.y-800-b.y*1600/425;
+       ctx.setTransform(device*sx,device*sy,device*tx,device*ty,device*(xo+dx*sx+dy*tx),device*(yo+dx*sy+dy*ty));
+       ctx.drawImage(r.tile,0,0);ctx.setTransform(device,0,0,device,0,0);continue
+      }
+     }
+     const {xyz,m}=b.tin;
+     if(!side.perfil)side.perfil=Array.from({length:m},(_,j)=>[xyz[3*j]*.01,xyz[3*j+1]*.01,xyz[3*j+2]*.01-b.alt]);
+     if(terrain&&level===2){
+      const borde=side.perfil;
+      for(let j=0;j<m;j++){
+       const a=borde[j],c=borde[(j+1)%m];
+       if(cross2(a,c,[X,Y])<0)face([[a[0],a[1],b.h],[c[0],c[1],b.h],c,a],'#ccab89')
+      }
+      face(borde,col,0,null,b)
+     }else face(q,col,0,null,b);
+     continue
+    }
     if(!face(q,col,d<edgeLimit?.48:0,skin)||!side.wall||l<1.6||d>paneLimit||flight&&cam.z>54)continue;
     function pane(left,right,low,high,tint){
      let at=(t,z)=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,z];
@@ -303,6 +379,10 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
       pane(t-half*.85,t+half*.85,base,base+.14,'#48382e');pane(t-.017,t+.017,base,Math.max(base,y1-.15),'#4c4031');
       pane(t+half*.65,t+half*.83,.95,1.04,'#dec189')
      }
+     if(src.malla&&!door&&d<28&&level>0){
+      const wd=half*2/6;
+      for(let j=1;j<=5;j++)pane(t-half+wd*j-.01/l,t-half+wd*j+.01/l,y0,y1,'#433732')
+     }
      if(d<frameLimit&&!door){pane(t-.035/l,t+.035/l,y0,y1,'#deceaa');pane(t-half,t+half,y1-.42,y1-.36,'#deceaa');pane(t-half-.08/l,t+half+.08/l,y0-.08,y0,'#a87954');
       if(!side.church&&side.s%3){pane(t-half*1.52,t-half*1.04,y0,y1,'#4e6960');pane(t+half*1.04,t+half*1.52,y0,y1,'#4e6960')}}
     }
@@ -329,7 +409,7 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
     }
    }
   }
-  if(cam.avatar)pintarPersona(cam.avatar,view,face,level);
+  if(cam.avatar){groundZ=terrain?relief.height(cam.avatar.x,cam.avatar.y):0;pintarPersona(cam.avatar,view,face,level)}
   if(flight&&!cam.orbit)aircraft(ctx,W,H,cam);else if(flight)return;
   else if(level===2){
    let x=197;ctx.globalAlpha=.13;

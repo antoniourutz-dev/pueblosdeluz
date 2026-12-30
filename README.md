@@ -2,6 +2,12 @@
 
 Atlas histórico independiente de los pueblos de colonización de Extremadura. Sigue las obras del Plan Badajoz y otros programas de regadío en Badajoz y Cáceres a través de la historia de sus habitantes, los documentos y el territorio.
 
+## Plazas y calles en 3D
+
+Abre la [plaza de España de Entrerríos](dist/index.html#visita/14/p0) o la [plaza de José Luis Fernández del Amo de Vegaviana](dist/index.html#visita/44/p0). Escoge un trazado, pulsa **Recorrer** y usa el deslizador para detenerte ante un edificio. Puedes invertir el sentido y cambiar a **Avioneta** en el mismo punto. También puedes empezar desde el aire en la [calle Dulce Chacón](dist/index.html#vuelo/14/p1) o la [calle la Jara](dist/index.html#vuelo/44/p1).
+
+Las dos zonas centrales, de 425 × 425 m cada una, incluyen diez recorridos que suman 1.554 m. El terreno y 447 cubiertas combinan LiDAR, restitución fotogramétrica y ortofoto. Las vías se recorren dentro de este ámbito. Los tramos no garantizan la cobertura de todo el callejero ni de todos los ramales de cada vía. La superficie representa el paisaje contemporáneo con datos de distintas fechas. Las fachadas conservan componentes interpretativos.
+
 ## Nubes de puntos y paisaje histórico
 
 Desde cada destino, abre **Nube 3D**. Gira la escena, elige una vista, cambia el color por cota o clase y pulsa sobre un punto para leer su altitud. Puedes descargar la muestra en PLY. Los 111 destinos se distribuyen entre 104 centros distintos.
@@ -18,7 +24,7 @@ El atlas incluye 63 pueblos y 118 fichas de obras. De estas, 48 cuentan con un p
 
 La visita arranca en tercera persona. Los dos botones de cámara conservan la posición al cambiar de perspectiva. Los recorridos a pie y los vuelos sobre el presente de [Entrerríos](dist/index.html#visita/14), [Vegaviana](dist/index.html#visita/44) y [Cíjara](dist/index.html#vuelo/63) cuentan con geometría específica y una ortofoto local del PNOA de 425 m de lado. El comparador histórico oculta los edificios y las obras actuales.
 
-Hay 111 entornos descargables, uno para cada pueblo y 48 para las referencias geográficas de las obras. Algunos comparten coordenadas. El terreno del entorno puede estar disponible aunque falte la reconstrucción individual de una obra. El botón **Descargar 3D · GLB** genera en el navegador una maqueta a escala en metros con terreno, edificación y trazados, sin ortofotografía ni personaje. Los 30.553 volúmenes cartográficos de los pueblos pueden incluir varias partes del mismo inmueble. Las fachadas, cubiertas, alturas y árboles son aproximaciones. El visor distingue los lugares de referencia del inventario de obras de los modelos propios.
+Hay 111 entornos descargables, uno para cada pueblo y 48 para las referencias geográficas de las obras. Algunos comparten coordenadas. El terreno del entorno puede estar disponible aunque falte la reconstrucción individual de una obra. El botón **Descargar 3D · GLB** genera en el navegador una maqueta a escala en metros con terreno, edificación y trazados, sin personaje. Los GLB de Entrerríos y Vegaviana incorporan la ortofoto central en el terreno y las cubiertas reconstruidas. Los 30.553 volúmenes cartográficos de los pueblos pueden incluir varias partes del mismo inmueble. Las fachadas, cubiertas, alturas y árboles son aproximaciones. El visor distingue los lugares de referencia del inventario de obras de los modelos propios.
 
 La fototeca contiene 165 fichas, 103 con imagen en el visor. Las imágenes de referencia contemporáneas de las dos plazas se presentan aparte, con autor y licencia. La ficha de cada lugar distingue documentos locales y referencias a una zona o serie. Además de los nueve relatos del comparador, los 187 relatos del catálogo reúnen 119 historias de pueblos, dos de Cíjara, diez sobre las dos plazas y 56 sobre la gestión y la construcción de 49 obras. El catálogo permanece abierto.
 

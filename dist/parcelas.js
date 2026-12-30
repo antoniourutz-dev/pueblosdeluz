@@ -33,6 +33,7 @@ function terrenoIGN(src){
   return (laser[j]*(1-p)+laser[j+1]*p)*(1-q)+(laser[j+N]*(1-p)+laser[j+N+1]*p)*q
  }
  const height=(x,y)=>{
+  if(src.malla&&Math.max(Math.abs(x),Math.abs(y))<=212.5)return src.malla.height(x,y);
   const u=clamp(x*scale+(n-1)*.5,0,n-1.00001),v=clamp(y*scale+(n-1)*.5,0,n-1.00001),k=(v|0)*n+(u|0),r=u%1,s=v%1;
   let h=(a[k]*(1-r)+a[k+1]*r)*(1-s)+(a[k+n]*(1-r)+a[k+n+1]*r)*s;
   const dist=Math.max(Math.abs(x),Math.abs(y));
@@ -55,7 +56,7 @@ function terrenoIGN(src){
  // muestrear el centro a 1,90 m. Los UV son proporcionales a los metros reales.
  function eje(nBase,divs){
   if(!laser)return Array.from({length:nBase},(_,k)=>3400*(k/(nBase-1)-.5));
-  const edge=R===512?425:212.5;
+  const edge=src.malla?212.5:R===512?425:212.5;
   const outer=Math.round((1700-edge)*(nBase-1)/3400);
   const x=[];
   for(let k=0;k<outer;k++)x.push(-1700+k*(1700-edge)/outer);
@@ -63,7 +64,7 @@ function terrenoIGN(src){
   for(let k=0;k<=outer;k++)x.push(edge+k*(1700-edge)/outer);
   return x
  }
- const axis=eje(n,R===512?448:224);
+ const axis=eje(src.malla?97:n,src.malla?64:R===512?448:224);
  function grid(oldN,divs){
   const axis=eje(oldN,divs),N=axis.length;
   const points=[];
@@ -73,7 +74,7 @@ function terrenoIGN(src){
   }
   return {N,points}
  }
- return src.groundModel={...grid(73,80),light:grid(41,32),avg,height,n,axis,step:src.step}
+ return src.groundModel={...grid(73,src.malla?96:80),light:grid(41,src.malla?48:32),avg,height,n,axis,step:src.step}
 }
 const pilotos={
  14:{plaza:[-81,-96,-.975],nombre:'Nuestra Señora de Begoña',texto:'La nave circular de ladrillo, la cubierta de teja y el pequeño campanario identifican la iglesia de Alejandro de la Sota. La posición se ha ajustado a la ortofoto. Los huecos y las alturas son aproximaciones.',ref:'Ayuntamiento de Entrerríos · Guía de arquitectura',url:'https://www.ayuntamientoentrerrios.es/wp-content/uploads/2023/06/folleto-arquitectura.pdf#page=13',pie:[-44,-75,1.865],aire:[-75,108,102,.46,.54]},

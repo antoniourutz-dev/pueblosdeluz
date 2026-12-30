@@ -1,5 +1,5 @@
 import * as T from './vendor/three/three.module.min.js';
-import {construir,dispose} from './ciudad.mjs';
+import {construir,dispose,nivelesSuelo} from './ciudad.mjs';
 
 // Materiales procedurales a escala local, independientes de la fotografía de las cubiertas.
 function textura(roof){
@@ -98,7 +98,35 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
  surface.colorSpace=T.SRGBColorSpace;surface.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  ground.material.map=surface;
  let texture;
- if(src.detail){
+ const suelo=root.getObjectByName('Suelo PNOA');
+ const indices=suelo?nivelesSuelo(suelo.geometry,src.malla.n):null;
+ if(suelo){
+  if(src.detail){
+   texture=new T.CanvasTexture(base.detail());texture.flipY=false;
+   texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=surface.anisotropy;
+   suelo.material.map=texture;
+   const roofs=root.getObjectByName('Tejados PNOA');
+   const map=new T.Texture(src.detail);map.colorSpace=T.SRGBColorSpace;
+   map.flipY=false;map.anisotropy=surface.anisotropy;map.needsUpdate=true;
+   roofs.material.map=map;
+   // El grano a escala humana se desvanece con la distancia a la cámara.
+   suelo.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 local=(vMapUv-.5)*425.;
+      float nearAmount=1.-smoothstep(3.,26.,length(vViewPosition));
+      vec2 cell=local*vec2(2.,3.);
+      cell.x+=.5*mod(floor(cell.y),2.);
+      vec2 seam=abs(fract(cell)-.5);
+      float joint=smoothstep(.472,.5,max(seam.x,seam.y));
+      float seed=fract(sin(dot(floor(cell),vec2(77.39,6.37)))*1929.71);
+      float paving=1.-smoothstep(.01,.08,diffuseColor.g-diffuseColor.r);
+      vec3 mortar=vec3(.46,.395,.32)*(.95+.09*seed-.14*joint);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mortar,nearAmount*paving*.60);`)
+   }
+  }else{
+   suelo.material.color.setHex(0xb8b68c);root.getObjectByName('Tejados PNOA').material.color.setHex(0xb96348)
+  }
+ }else if(src.detail){
   // La ventana de 425 m comparte los mismos vértices del MDT general.
   const n=src.laser?224:(dem.n-1)/8,geo=new T.PlaneGeometry(425,425,n,n);
   geo.rotateX(-Math.PI/2);
@@ -117,6 +145,21 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   }
  }
  const leaves=arboleda(base.trees,dem);if(leaves)scene.add(leaves);
+ // Copas recortadas en dos planos cruzados, con un núcleo sólido a vista de pájaro.
+ if(src.malla&&leaves){
+  const treeMap=new T.CanvasTexture(encina(2,false));treeMap.colorSpace=T.SRGBColorSpace;
+  const mat=new T.MeshStandardMaterial({map:treeMap,side:T.DoubleSide,roughness:.98,alphaTest:.43});
+  const planes=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,base.trees.length*2);
+  const matrix=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),scale=new T.Vector3();
+  base.trees.forEach(({x,y,h,n},k)=>{
+   for(let j=0;j<2;j++){
+    v.set(x,dem.height(x,y)+h*.53,y);
+    q.setFromEuler(new T.Euler(0,n*.61+j*Math.PI/2,0));scale.set(1.05*h,1.08*h,1);
+    planes.setMatrixAt(2*k+j,matrix.compose(v,q,scale))
+   }
+  });
+  planes.receiveShadow=true;scene.add(planes)
+ }
  let figure=flight?avion():caminante(),closed=false,mixer;
  (flight?camera:scene).add(figure);
  // La escena ligera funciona durante la descarga y si el lector glTF no está disponible.
@@ -161,6 +204,10 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   const floor=(x,y)=>src.id===63&&Math.abs(.875*x+.484*(y-3))<147.5&&Math.abs(.875*(y-3)-.484*x)<4.4?0:dem.height(x,y);
   const alt=flight?dem.height(cam.x,cam.y):floor(cam.x,cam.y);
   camera.position.set(cam.x,cam.z+alt,cam.y);camera.rotation.set(-cam.tilt,-cam.yaw,0,'YXZ');sky.position.copy(camera.position);
+  if(suelo){
+   const selected=flight?(cam.z>220?0:Math.min(cam.quality,cam.z>105?1:2)):Math.max(1,cam.quality);
+   if(suelo.geometry.index!==indices[selected])suelo.geometry.setIndex(indices[selected])
+  }
   if(surface.image!==base.ground()){surface.image=base.ground();surface.needsUpdate=true}
   if(texture&&texture.image!==base.detail()){texture.image=base.detail();texture.needsUpdate=true}
   const irrigation=root.getObjectByName('Riego');
@@ -186,8 +233,10 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   }
   const shadows=cam.quality!==0;
   if(shadows!==active){renderer.shadowMap.enabled=shadows;renderer.shadowMap.needsUpdate=true;active=shadows}
-  renderer.shadowMap.autoUpdate=figure.visible&&!flight;
+  renderer.shadowMap.autoUpdate=figure.visible&&!flight&&cam.quality===2;
   renderer.render(scene,camera)
  }
- return {draw,close(){closed=true;if(mixer){mixer.stopAllAction();mixer.uncacheRoot(figure)}figure.traverse(o=>o.skeleton?.dispose());light.shadow.dispose();dispose(scene);tiles.dispose();plaster.dispose();renderer.dispose();renderer.forceContextLoss()}}
+ return {draw,close(){closed=true;if(mixer){mixer.stopAllAction();mixer.uncacheRoot(figure)}figure.traverse(o=>o.skeleton?.dispose());
+ if(suelo)suelo.geometry.setIndex(indices[2]);
+ light.shadow.dispose();dispose(scene);tiles.dispose();plaster.dispose();renderer.dispose();renderer.forceContextLoss()}}
 }

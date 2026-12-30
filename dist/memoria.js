@@ -4,7 +4,7 @@ const tiposFondo={foto:'Fotografía',serie:'Serie',plano:'Plano',documento:'Docu
 const nombreLugar=i=>lugares[i]?.name||'Colección regional';
 const fichaLugar=i=>i<0?'archivo':i<63?'pueblo/'+i:'obra/'+red.indexOf(lugares[i]);
 function descargaModelo(i){
- return `<button type="button" class="btn outline descarga3d" data-glb="${i}" title="Modelo volumétrico actual con relieve. Formato GLB en metros.">${ic('cube')} Descargar 3D · GLB</button>`
+ return `<button type="button" class="btn outline descarga3d" data-glb="${i}" title="${[14,44].includes(i)?'Malla con ortofoto incrustada en suelo y tejados.':'Modelo volumétrico actual con relieve.'} Formato GLB en metros.">${ic('cube')} Descargar 3D · GLB</button>`
 }
 async function generarGLB(button){
  const i=+button.dataset.glb;
@@ -12,7 +12,13 @@ async function generarGLB(button){
  const html=button.innerHTML;button.disabled=true;button.textContent='Creando modelo…';
  try{
   const [src,lib]=await Promise.all([abrirEntorno(i),import('./ciudad.mjs')]);
-  const data=await lib.exportar(src,hitos(src,meshTown(src)),terrenoIGN(src));
+  let foto;
+  if([14,44].includes(i)){
+   const [r]=await Promise.all([fetch('img/pnoa'+i+'.jpg'),abrirMalla(src)]);
+   if(!r.ok||!src.malla)throw Error('Datos insuficientes para la descarga');
+   foto=new Uint8Array(await r.arrayBuffer())
+  }
+  const data=await lib.exportar(src,hitos(src,meshTown(src)),terrenoIGN(src),foto);
   if(!button.isConnected)return;
   const url=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'})),a=document.createElement('a');
   a.download='Pueblos-de-Luz-'+norm(src.name).replace(/[^a-z0-9]+/g,'-')+'.glb';a.href=url;

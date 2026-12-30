@@ -1,6 +1,7 @@
 import { readFileSync,existsSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 import vm from 'node:vm';
+import {gunzipSync} from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 const root = fileURLToPath(new URL('../dist/',import.meta.url));
@@ -147,3 +148,36 @@ for(const flight of [true,false]){
  assert.equal(run("controlCalidad('fast',"+flight+").choose(true)"),0)
 }
 console.log("Verificados los controles de calidad y las mallas del relieve.");
+
+// Muestreo de cada tramo en ambos sentidos, también en las proximidades de las esquinas.
+const {leerEntorno,leerMalla,terrenoIGN,meshTown,hitos,trazarPaseo,paseos,inShape}=run('({leerEntorno,leerMalla,terrenoIGN,meshTown,hitos,trazarPaseo,paseos,inShape})');
+let total=0,muestras=0;
+for(const i of [14,44]){
+ const block=key=>gunzipSync(readFileSync(join(root,key,i+'.bin')));
+ const src=leerEntorno(JSON.parse(block('modelos'))),b=block('mallas');
+ const bytes=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
+ assert.throws(()=>leerMalla(src,bytes.slice(0,-12)));
+ src.malla=leerMalla(src,bytes);
+ const dem=terrenoIGN(src),objetos=hitos(src,meshTown(src)).filter(b=>b.collide!==false&&b.p.length);
+ assert.equal(src.malla.roofs.size,i===14?258:189);
+ assert.equal(src.malla.caras,i===14?49422:34114);
+ assert.equal(paseos[i].length,5);
+ for(let k=0;k<5;k++){
+  const ida=trazarPaseo(i,k),vuelta=trazarPaseo(i,k,true);
+  total+=ida.largo;
+  const n=Math.ceil(ida.largo/.2);
+  for(let j=0;j<=n;j++){
+   const s=ida.largo*j/n;
+   const {x,y,yaw}=ida.pose(s),p=vuelta.pose(vuelta.largo-s);
+   assert(Math.hypot(p.x-x,p.y-y)<.00001);
+   assert(Math.max(Math.abs(x),Math.abs(y))<202);
+   assert(!objetos.some(b=>Math.abs(x-b.x)<b.r&&Math.abs(y-b.y)<b.r&&inShape(b.p,x,y)),ida.nombre);
+   assert(!src.malla.trees.some(b=>(b.x-x)**2+(b.y-y)**2<.8**2),ida.nombre);
+   assert(Number.isFinite(dem.height(x,y)+yaw));
+   const av=ida.pose(s,true);
+   assert(Number.isFinite(av.x+av.y+av.yaw+av.z+av.tilt));
+   muestras++
+  }
+ }
+}
+console.log('Diez recorridos ·',Math.round(total),'metros ·',muestras,'posiciones verificadas.');
