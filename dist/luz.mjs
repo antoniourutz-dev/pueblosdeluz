@@ -49,7 +49,7 @@ function caminante(){
    temp.set(q[0]-p[0],q[2]-p[2],p[1]-q[1]);
    mesh.scale.set(rx,temp.length(),ry);mesh.quaternion.setFromUnitVectors(up,temp.normalize())
   }
-  group.position.set(a.x,level+.095,a.y);group.rotation.y=-a.yaw
+  group.position.set(a.x,level+.012,a.y);group.rotation.y=-a.yaw
  };
  return group
 }
@@ -100,7 +100,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight){
  let texture;
  if(src.detail){
   // La ventana de 425 m comparte los mismos vértices del MDT general.
-  const n=(dem.n-1)/8,geo=new T.PlaneGeometry(425,425,n,n);
+  const n=src.laser?224:(dem.n-1)/8,geo=new T.PlaneGeometry(425,425,n,n);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
   for(let j=0;j<pos.count;j++)pos.setY(j,dem.height(pos.getX(j),pos.getZ(j)));
@@ -143,7 +143,8 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight){
   camera.position.set(cam.x,cam.z+alt,cam.y);camera.rotation.set(-cam.tilt,-cam.yaw,0,'YXZ');sky.position.copy(camera.position);
   if(surface.image!==base.ground()){surface.image=base.ground();surface.needsUpdate=true}
   if(texture&&texture.image!==base.detail()){texture.image=base.detail();texture.needsUpdate=true}
-  const irrigation=root.getObjectByName('Riego');if(irrigation)irrigation.visible=water;
+  const irrigation=root.getObjectByName('Riego');
+  if(irrigation)irrigation.material.color.set(water?'#aaffff':'#a0b7a3');
   const road=root.getObjectByName('Vías'),walk=root.getObjectByName('Aceras');
   if(road)road.visible=!flight||cam.z<65;if(walk)walk.visible=!flight||cam.z<65;
   for(let m of detail){

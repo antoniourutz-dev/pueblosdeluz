@@ -8,7 +8,7 @@ function visitPage(i,flight,ruta=null){
  ${guia(i,ruta,flight)}
  <div class="escala">${flight?'':'<div class="camaras" role="group" aria-label="Cámara a pie"><button data-persona="1">Primera persona</button><button data-persona="3">Tercera persona</button></div>'}
  ${pilotos[i]?'<button id="mirador" class="btn outline">'+pilotos[i].nombre+'</button>':''}
- ${i<=63?descargaModelo(i):''}<small id="renderer">Vista ligera</small></div>
+ ${pilotos[i]?.plaza?'<button id="plaza" class="btn outline">Ayuntamiento</button>':''}${leerPaisaje(i)}${descargaModelo(i)}<small id="renderer">Vista ligera</small></div>
  ${flight?`<div class="flytime" aria-label="Fecha del paisaje"><button data-era="-1" aria-pressed="true">Actual</button>${series.map(([year,name],n)=>`<button data-era="${n}" title="${name}" aria-pressed="false">${year}</button>`).join('')}</div>`:''}
  <div id="explore" class="explore"><canvas id="gpu" hidden aria-hidden="true"></canvas><canvas id="pov" tabindex="0" aria-label="${flight?'Vuelo con avioneta':'Paseo en primera o tercera persona'}. Usa las flechas o los mandos de pantalla."></canvas>
  <div class="hud"><b id="callout">${flight?'Avioneta':'A pie'} · ${d.name}</b><span id="instrument"></span></div>
@@ -60,9 +60,9 @@ async function terrain(i,signal){
   img.src=wms(false,...coords(d),w,w,2020,2020)
  });
  let map;
- if(i<=63)try{map=await abrirEntorno(i,signal)}catch(e){if(signal.aborted)throw e}
+ if(i<lugares.length)try{map=await abrirEntorno(i,signal)}catch(e){if(signal.aborted)throw e}
  if(!map){map=await actuales(i,signal,950,true);map.ign=true}
- if(!map.tiles||!map.polys.length&&!d.tipo){let alternative=await actuales(i,signal,950);if(alternative.polys.length>map.polys.length||!map.tiles)map=alternative}
+ if(!map.dem&&(!map.tiles||!map.polys.length&&!d.tipo)){let alternative=await actuales(i,signal,950);if(alternative.polys.length>map.polys.length||!map.tiles)map=alternative}
  const data={src:map,photo:await aerial};
  if(detail)map.detail=await detail;
  if(!signal.aborted&&!map.partial&&map.tiles&&data.photo){if(cacheViajes.size>=(matchMedia('(max-width: 720px)').matches?1:3))cacheViajes.delete(cacheViajes.keys().next().value);cacheViajes.set(i,data)}
@@ -271,10 +271,10 @@ function setupVisit(i,flight){
   try{
    let data=await terrain(i,ctl.signal);clearTimeout(timer);if(!alive||t!==task)return;
    src=data.src;
-   if(!src.tiles&&!data.photo)throw Error('datos');
+   if(!src.tiles&&!src.dem&&!data.photo)throw Error('datos');
    const originals=meshTown(src);bodies=hitos(src,originals);indexar();engine=createScene(canvas,src,bodies,data.photo,water.checked,flight);
    let count=src.water.filter(w=>/ACEQUIA/.test(w.sub)&&!w.buried&&w.p.some(([u,v])=>Math.max(Math.abs(u),Math.abs(v))<950)).length;
-   report.textContent=originals.length+' volúmenes · '+count+' tramos de acequia'+(src.detail?' · PNOA alta resolución':data.photo?' · PNOA':' · Sin ortofoto')+(src.dem?' · MDT'+String(src.step).padStart(2,'0'):'')+(src.partial?' · Cobertura parcial':'')+(bodies.length?'':' · Sin huellas de edificios');
+   report.textContent=originals.length+' volúmenes · '+count+' tramos de acequia'+(src.detail?' · PNOA alta resolución':data.photo?' · PNOA':' · Sin ortofoto')+(src.laser?' · LiDAR · MDT02':src.dem?' · MDT'+String(src.step).padStart(2,'0'):'')+(src.partial?' · Cobertura parcial':'')+(bodies.length?'':' · Sin huellas de edificios');
    if(!src.ign)$('.flightcredit').innerHTML='© OpenStreetMap · OpenFreeMap · PNOA © IGN';
    const marks=[],seen=new Set();
    function mark(label,x,y){
@@ -293,6 +293,13 @@ function setupVisit(i,flight){
    }
    currentScene=engine;
    if($('#mirador'))$('#mirador').onclick=()=>{reset();panel.scrollIntoView({block:'center'})};
+   if($('#plaza'))$('#plaza').onclick=()=>{
+    reset();
+    let [x,y,yaw]=pilotos[i].plaza;
+    if(flight){cam.x=x+25;cam.y=y+14;cam.z=48;cam.yaw=yaw;cam.tilt=.61}
+    else {cam.x=x;cam.y=y;cam.yaw=yaw;cam.tilt=-.075}
+    panel.scrollIntoView({block:'center'});refresh()
+   };
    startGPU();
    const today=report.textContent,past=new Map(),initial=engine,credit=$('.flightcredit'),nowCredit=credit.textContent;
    function selectEra(n,img){
@@ -304,6 +311,7 @@ function setupVisit(i,flight){
     historic=n>=0?series[n][0]:false;if(routeInfo)epocaRuta={ruta:routeInfo.id,era:n};
     water.parentElement.hidden=!!historic;
     if($('#mirador'))$('#mirador').hidden=!!historic;
+    if($('#plaza'))$('#plaza').hidden=!!historic;
     if($('.descarga3d'))$('.descarga3d').hidden=!!historic;$('#heightControl').hidden=!!historic||!engine.relief;
     $('#stops').hidden=!!historic;
     credit.textContent=historic?series[n][1]+' · © IGN · CC BY 4.0 scne.es':nowCredit;

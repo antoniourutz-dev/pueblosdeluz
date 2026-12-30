@@ -64,6 +64,27 @@ lugares.forEach((d,i)=>checks.push('visitPage('+i+',false)','visitPage('+i+',tru
 red.forEach((d,i)=>checks.push('obra('+i+')','obraCard(red['+i+'])'));
 const counts={pueblo:pueblos.length,'3d':pueblos.length,visita:lugares.length,vuelo:lugares.length,vuelos:lugares.length,atlas:lugares.length,obra:red.length};
 const routes=new Set(run('Object.keys(names)').concat('foto'));
+const {historiasObras,historiasFachadas,vuelosArchivo}=run('({historiasObras,historiasFachadas,vuelosArchivo})');
+assert(historiasObras.length>=56 && historiasFachadas.length>=10);
+assert(new Set(historiasObras.map(h=>h.i)).size>=49);
+for(const [list,where] of [[historiasObras,red],[historiasFachadas,pueblos]]){
+ for(const h of list)assert(where[h.i] && h.titulo && h.texto && h.fuente && /^https?:/.test(h.url),h.titulo);
+}
+assert.equal(vuelosArchivo.length,lugares.length);
+assert(new Set(vuelosArchivo.flat().map(x=>x[0])).size>=656);
+counts.terreno=lugares.length;
+checks.push('fondoAgua()');
+for(let i=0;i<lugares.length;i++){
+ assert(existsSync(join(root,'modelos',i+'.bin')));
+ checks.push('terrenoPage('+i+')');
+}
+for(const [i,n] of [[14,954],[44,2077],[63,1219]]){
+ const data=JSON.parse(read('pares/'+i+'.json'));
+ assert.equal(data.pares.length,n);
+ assert(data.pares.every(pair=>pair.length===4 && pair.every(v=>Number.isFinite(v) && v>=0 && v<data.n) && Math.abs(pair[1]-pair[3])<1.2));
+ for(let j=0;j<2;j++)assert(existsSync(join(root,'pares',i+'-'+j+'.jpg')));
+}
+console.log('Relatos',historiasLocales.length+historiasObras.length+historiasFachadas.length,'· Fichas con imagen',fichasArchivo.filter(f=>f.local||f.imagen).length,'· Pueblos con foto',new Set(fichasArchivo.filter(f=>f.tipo==='foto' && (f.local||f.imagen) && f.i>=0 && f.i<63).map(f=>f.i)).size);
 for(let check of checks){
  let text=run(check);
  assert(!text.includes('undefined')&&!text.includes('[object Object]')&&!text.includes('NaN'),check);

@@ -8,7 +8,7 @@ function descargaModelo(i){
 }
 async function generarGLB(button){
  const i=+button.dataset.glb;
- if(!Number.isInteger(i)||i<0||i>63||button.disabled)return;
+ if(!Number.isInteger(i)||i<0||i>=lugares.length||button.disabled)return;
  const html=button.innerHTML;button.disabled=true;button.textContent='Creando modelo…';
  try{
   const [src,lib]=await Promise.all([abrirEntorno(i),import('./ciudad.mjs')]);
@@ -50,10 +50,10 @@ function fondosLugar(i){
 }
 function portada3D(){
  const escalas=[[14,'La nave circular de ladrillo de Alejandro de la Sota.'],[44,'La plaza y las dos torres de Fernández del Amo.'],[63,'El muro que cruza la garganta del Guadiana.']];
- return `<section class="features miradores">${tag('Visita en 3D · Territorio actual')}<div class="sectionhead"><h2>De la calle al aire</h2>${btn('rutas','Ver todas las rutas','map','bare')}</div>
+ return `<section class="features miradores">${tag('Visita en 3D · Territorio actual')}<div class="sectionhead"><h2>De la calle al aire</h2>${btn('regantes','Vivir del agua','book','bare')}</div>
  <div class="albumgrid">${escalas.map(([i,desc])=>`<article>
  <a href="#visita/${i}"><img loading="lazy" decoding="async" src="img/pnoa${i}.jpg" alt=""><h3>${nombreLugar(i)}</h3></a><p>${desc}</p>
- <div class="actions">${btn('visita/'+i,'A pie','people','solid')}${btn('vuelo/'+i,'Avioneta','cube')}</div></article>`).join('')}</div>
+ <div class="actions">${btn('visita/'+i,'A pie','people','solid')}${btn('vuelo/'+i,'Avioneta','cube')}${btn('terreno/'+i,'Par estéreo','layers','bare')}</div></article>`).join('')}</div>
  <small>Ortofotos del PNOA © IGN · CC BY 4.0 scne.es. Las fachadas y alturas son interpretaciones.</small></section>`
 }
 function portadaArchivo(){

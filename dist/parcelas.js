@@ -2,17 +2,20 @@
 // La malla derivada y las huellas proceden del IGN, CC BY 4.0, scne.es.
 function leerEntorno(d){
  const p=a=>a.map(([x,y])=>[x/10,y/10]);
- const polys=d.b.map(([kind,title,h,points])=>({kind,title,h,p:p(points)}));
+ const polys=d.b.map(([kind,title,h,points],fid)=>({kind,title,h,fid,p:p(points)}));
  const roads=d.v.map(([kind,title,points])=>Object.assign(p(points),{kind,title}));
  const water=d.w.map(([kind,title,sub,buried,line,points])=>({kind,title,sub,buried,line,p:p(points)}));
  const land=d.l.map(([kind,points])=>({kind,p:p(points)}));
  let last=0;
  const dem=Float32Array.from(d.m,v=>(last+=v)/10);
  if(![257,129].includes(Math.sqrt(dem.length)))throw Error('Malla incompatible');
- return {id:d.i,name:d.name,ign:true,tiles:d.tiles,polys,roads,water,land,dem,step:dem.length===66049?5:25,count:d.n,lat:d.lat,lon:d.lon}
+ last=0;
+ const laser=d.m2?Float32Array.from(d.m2,v=>(last+=v)/10):null;
+ if(laser&&![257,513].includes(Math.sqrt(laser.length)))throw Error('Detalle de terreno incompatible');
+ return {laser,id:d.i,name:d.name,ign:true,tiles:d.tiles,polys,roads,water,land,dem,step:dem.length===66049?5:25,count:d.n,lat:d.lat,lon:d.lon}
 }
 async function abrirEntorno(i,signal){
- if(i<0||i>63)throw Error('Fuera del catálogo');
+ if(i<0||i>=lugares.length)throw Error('Fuera del catálogo');
  const res=await fetch('modelos/'+i+'.bin',{signal});
  if(!res.ok)throw Error('Fichero de geometría');
  const bytes=new Uint8Array(await res.arrayBuffer());
@@ -23,10 +26,21 @@ async function abrirEntorno(i,signal){
 function terrenoIGN(src){
  if(src.groundModel)return src.groundModel;
  const a=src.dem,n=Math.sqrt(a.length),scale=(n-1)/3400;
- const avg=src.id===63?429.5:a[(a.length-1)/2];
+ const laser=src.laser,N=laser?Math.sqrt(laser.length):0,R=N-1;
+ const avg=src.id===63?429.5:laser?laser[(laser.length-1)/2]:a[(a.length-1)/2];
+ function cota(x,y){
+  const u=(x+R)*.5,v=(y+R)*.5,j=Math.floor(v)*N+Math.floor(u),p=u%1,q=v%1;
+  return (laser[j]*(1-p)+laser[j+1]*p)*(1-q)+(laser[j+N]*(1-p)+laser[j+N+1]*p)*q
+ }
  const height=(x,y)=>{
   const u=clamp(x*scale+(n-1)*.5,0,n-1.00001),v=clamp(y*scale+(n-1)*.5,0,n-1.00001),k=(v|0)*n+(u|0),r=u%1,s=v%1;
   let h=(a[k]*(1-r)+a[k+1]*r)*(1-s)+(a[k+n]*(1-r)+a[k+n+1]*r)*s;
+  const dist=Math.max(Math.abs(x),Math.abs(y));
+  if(laser&&dist<R-1){
+   // La transición conserva las cotas del modelo exterior, sin escalones en el borde.
+   let t=clamp((R-1-dist)/(R*.16),0,1);t=t*t*(3-2*t);
+   h+=(cota(x,y)-h)*t
+  }
   if(src.id===63){
    // La malla suaviza la discontinuidad de la obra. Ajuste local al tablero y al pie.
    const cross=(y-3)*.875-x*.484,axis=x*.875+(y-3)*.484;
@@ -37,19 +51,33 @@ function terrenoIGN(src){
   }
   return h-avg
  };
- function grid(N){
+ // Malla de paso variable. Conservar la retícula general fuera del núcleo y
+ // muestrear el centro a 1,90 m. Los UV son proporcionales a los metros reales.
+ function eje(nBase,divs){
+  if(!laser)return Array.from({length:nBase},(_,k)=>3400*(k/(nBase-1)-.5));
+  const edge=R===512?425:212.5;
+  const outer=Math.round((1700-edge)*(nBase-1)/3400);
+  const x=[];
+  for(let k=0;k<outer;k++)x.push(-1700+k*(1700-edge)/outer);
+  for(let k=0;k<divs;k++)x.push(edge*(2*k/divs-1));
+  for(let k=0;k<=outer;k++)x.push(edge+k*(1700-edge)/outer);
+  return x
+ }
+ const axis=eje(n,R===512?448:224);
+ function grid(oldN,divs){
+  const axis=eje(oldN,divs),N=axis.length;
   const points=[];
   for(let j=0;j<N*N;j++){
-   const u=(j%N)/(N-1),v=Math.floor(j/N)/(N-1),x=3400*(u-.5),y=3400*(v-.5);
+   const x=axis[j%N],y=axis[Math.floor(j/N)],u=x/3400+.5,v=y/3400+.5;
    points.push([x,y,height(x,y),u*2047,v*2047])
   }
   return {N,points}
  }
- return src.groundModel={...grid(97),light:grid(49),avg,height,n,step:src.step}
+ return src.groundModel={...grid(73,80),light:grid(41,32),avg,height,n,axis,step:src.step}
 }
 const pilotos={
- 14:{nombre:'Nuestra Señora de Begoña',texto:'La nave circular de ladrillo, la cubierta de teja y el pequeño campanario identifican la iglesia de Alejandro de la Sota. La posición se ha ajustado a la ortofoto. Los huecos y las alturas son aproximaciones.',ref:'Ayuntamiento de Entrerríos · Guía de arquitectura',url:'https://www.ayuntamientoentrerrios.es/wp-content/uploads/2023/06/folleto-arquitectura.pdf#page=13',pie:[-44,-75,1.865],aire:[-75,108,102,.46,.54]},
- 44:{nombre:'Nuestra Señora de Fátima',texto:'Dos torres prismáticas encuadran el frente de la iglesia de Fernández del Amo. Los contrafuertes recorren sus muros de pizarra encalada. Se han aproximado las dimensiones de los cuerpos y omitido el detalle figurativo del mural.',ref:'Junta de Extremadura · Descripción del conjunto',url:'https://doe.juntaex.es/pdfs/doe/2009/1290o/09061971.pdf',pie:[-4,-4,2.994],aire:[92,-132,105,-2.70,.47]},
+ 14:{plaza:[-81,-96,-.975],nombre:'Nuestra Señora de Begoña',texto:'La nave circular de ladrillo, la cubierta de teja y el pequeño campanario identifican la iglesia de Alejandro de la Sota. La posición se ha ajustado a la ortofoto. Los huecos y las alturas son aproximaciones.',ref:'Ayuntamiento de Entrerríos · Guía de arquitectura',url:'https://www.ayuntamientoentrerrios.es/wp-content/uploads/2023/06/folleto-arquitectura.pdf#page=13',pie:[-44,-75,1.865],aire:[-75,108,102,.46,.54]},
+ 44:{plaza:[4,21,-1.11],nombre:'Nuestra Señora de Fátima',texto:'Dos torres de pizarra encalada flanquean el porche de la iglesia. Una columna divide el acceso bajo el mural cerámico de Antonio Valdivieso. Su posición se indica mediante un panel sin la escena figurativa.',ref:'Junta de Extremadura · Descripción del conjunto',url:'https://doe.juntaex.es/pdfs/doe/2009/1290o/09061971.pdf',pie:[-4,-4,2.994],aire:[92,-132,105,-2.70,.47]},
  63:{nombre:'El Portillo de Cíjara',texto:'El eje de la presa sigue la garganta. Su coronación mide 295 metros y queda 80 metros por encima de los cimientos. La maqueta interpreta el perfil del muro y del aliviadero. La cota del embalse procede del modelo del terreno y no representa el nivel de agua de hoy.',ref:'SEPREM · Ficha de Cíjara',url:'https://www.seprem.es/ficha.php?idpresa=335&p=13',pie:[-60,-30.2,2.075],aire:[-68,331,157,.20,.355]}
 };
 // Cuerpos singulares interpretados a partir de las fuentes enlazadas y las ortofotos.
@@ -57,7 +85,7 @@ const pilotos={
 function hitos(src,buildings){
  const i=src.id;
  if(!pilotos[i])return buildings;
- const result=buildings.filter(b=>!b.faces[0].church);
+ const result=buildings.filter(b=>i===63||!(b.faces[0].church&&Math.hypot(b.x,b.y)<100)&&b.fid!==(i===14?78:304));
  const white='#f5ecd7',tile='#b6603e',dark='#403529',stone='#ada698';
  let origin,axis,base;
  function start(x,y,r){origin=[x,y];axis=[Math.cos(r),Math.sin(r)];base=[x,y]}
@@ -84,33 +112,125 @@ function hitos(src,buildings){
    volume(p,z,z+h,tile,s<0?'#ab5536':'#ca784e',q,false)
   }
  }
+ const brass='#956333',glass='#263a3e',ochre='#d8a464',iron='#363635';
+ function column(x,y,r,z,h,c){
+  volume(Array.from({length:12},(_,k)=>pos(x+r*Math.cos(k*Math.PI/6),y+r*Math.sin(k*Math.PI/6))),z,z+h,c)
+ }
+ function clock(x,y,z,r){
+  const poly=(r0,v)=>Array.from({length:20},(_,k)=>[...pos(x+r0*Math.sin(k*Math.PI/10),y+v),z+r0*Math.cos(k*Math.PI/10)]);
+  const q=poly(r,0),faces=[];
+  for(let n=0;n<20;n++){
+   const j=(n+1)%20,b=poly(r*.86,.01);
+   faces.push({q:[q[n],q[j],b[j],b[n]],col:iron},{q:[b[n],b[j],[...pos(x,y+.01),z]],col:'#f7f2db'})
+  }
+  const [X,Y]=pos(x,y);
+  result.push({x:X,y:Y,h:z+r,z:z-r,anchor:base,p:[],r,faces,special:true,collide:false});
+  box(x,y+.05,.045,.04,z-.08,r*.78,iron);box(x+r*.26,y+.05,r*.57,.04,z-.04,.055,iron)
+ }
+ function windowAt(x,y,w,z,h,border=ochre){
+  box(x,y,w+.23,.14,z-.08,h+.21,border);box(x,y+.087,w,.105,z,h,glass);
+  box(x,y+.16,.049,.048,z,h,white);box(x,y+.16,w,.05,z+h*.79,.04,white);
+  box(x,y+.09,w+.22,.31,z-.055,.06,'#bfaa89')
+ }
+ function arch(x,y,w,h,r,c){
+  for(let j=0;j<12;j++){
+   const edge=k=>[...pos(x+(k/12-.5)*w,y),h+r*(1-((k-6)/6)**2)];
+   const a=edge(j),b=edge(j+1),q=[a,b,[b[0],b[1],h+r+.09],[a[0],a[1],h+r+.09]];
+   const [X,Y]=pos(x,y);
+   result.push({x:X,y:Y,h:h+r+.09,z:h,anchor:base,r:w/2,faces:[{q,col:c}],p:[],special:true,collide:false})
+  }
+ }
  if(i===14){
+  // Nave, porche, linterna y dependencias de Begoña. Archivo INC y guía municipal.
   start(8.7,-59,.29);
   const circle=r=>Array.from({length:48},(_,k)=>pos(r*Math.cos(k*Math.PI/24),r*Math.sin(k*Math.PI/24)));
-  volume(circle(11.25),-.6,9.45,'#ad6249',tile);
-  volume(circle(11.62),9.45,12.4,tile,tile,circle(.48));
-  for(let k=0;k<32;k++){
-   let a=(k+.5)*Math.PI/16,u=Math.cos(a),v=Math.sin(a);
-   const p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>pos(u*(11.22+x*.09)-v*y*.21,v*(11.22+x*.09)+u*y*.21));
-   volume(p,7.35,8.85,dark)
+  volume(circle(11.25),-.6,11.8,'#ad6249',tile);
+  volume(circle(11.62),11.8,14.05,tile,tile,circle(.74));
+  for(let k=0;k<8;k++){
+   let a=(k+.5)*Math.PI/4,u=Math.cos(a),v=Math.sin(a);
+   const p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>pos(u*(11.22+x*.09)-v*y*.39,v*(11.22+x*.09)+u*y*.39));
+   volume(p,4.55,6.12,dark)
   }
-  box(-11.25,0,.24,4.35,0,3.8,dark);box(-12.2,0,2.7,5.6,3.85,.22,white);
-  box(0,20,5,21,-.5,4.35,white,tile);box(6,29,14,5,-.4,4.25,white,tile);
-  for(const s of [-1,1])box(s*.75,0,.15,.4,11.7,4.3,dark);
-  box(0,0,1.7,.3,15.85,.16,dark);box(0,0,.1,.1,16,1.9,dark);box(0,0,1,.1,17.22,.11,dark)
+  box(-11.25,0,.24,4.35,0,3.8,dark);
+  box(-12.2,0,3.3,17.4,3.38,.19,white);
+  for(let k=-2;k<=2;k++)box(-13.65,k*4.2,.43,.43,-.45,3.91,white);
+  for(let k=-2;k<2;k++){
+   const prev=[...origin],rot=axis,anchor=base;
+   origin=pos(-13.87,k*4.2+2.1);axis=[-rot[1],rot[0]];
+   arch(0,0,4.2,2.95,.36,white);origin=prev;axis=rot;base=anchor
+  }
+  box(0,20,5,21,-.5,4.35,white,tile);box(6,29,14,6,-.4,10.25,'#b67759',tile);
+  for(let j=0;j<4;j++){
+   for(let z of [1,4.5])windowAt(.65+j*3.5,32,1,z,1.3,'#c48565');
+   box(.65+j*3.5,32.04,2.2,.22,7.36,1.98,dark)
+  }
+  for(let k=0;k<6;k++)column(0,0,.79,14.04+k*.32,.321,k%2?white:dark);
+  column(0,0,.62,15.95,.85,iron);
+  for(const s of [-1,1])box(s*.75,0,.1,.14,16.3,2.2,dark);
+  box(0,0,1.7,.3,18.48,.13,dark);
+  for(let j=-1;j<2;j++)column(j*.5,0,.18,17.68,.46,brass);
+  // Consistorio. Cuatro crujías de 4,50 m y porche de 2,40 m según reforma de 1954.
+  start(-106.85,-113.55,-.984);
+  for(const side of [-1,1]){
+   box(side*6.8,-6.8,4.95,8.8,-.4,3.58,white);
+   box(side*6.94,-5.45,4.7,10.9,3.18,4.33,white,tile);
+   windowAt(side*6.76,.04,1.12,4.48,1.27,'#f3dbb7')
+  }
+  box(0,-5.4,9.52,10.8,3.19,7.58,white);
+  box(0,-.04,9.56,.23,10.71,.15,white);
+  for(let k=-2;k<=2;k++){
+   box(k*4.5,-.29,.6,.6,-.48,3.78,ochre);
+   if(k<2)arch(k*4.5+2.25,.04,4.5,2.76,.37,white)
+  }
+  for(let j=-1;j<=1;j++){
+   windowAt(2.94*j,.05,1.07,3.64,2.24);
+   windowAt(2.94*j,.05,.79,8.03,1.16,white)
+  }
+  box(0,.51,9.54,1.28,3.32,.19,ochre);box(0,1.12,9.46,.06,4.39,.06,iron);
+  for(let j=-20;j<=20;j++)box(j*.23,1.12,.025,.025,3.43,.96,iron);
+  box(0,-1.2,1.37,2.4,10.75,2.53,white);clock(0,.05,12.38,.43);
+  box(0,.04,.48,.12,11.05,.51,dark);
+  volume(rect(0,-1.2,1.66,2.7),13.28,16.29,iron,iron,rect(0,-1.2,.08,.08));
+  box(0,-1.2,.055,.055,16.29,1,iron);
+  column(0,17.5,2.91,-.6,1.06,stone);column(0,17.5,2.67,.46,.085,'#548082');
+  column(0,17.5,.32,.49,1.59,white);box(0,17.5,2.67,1.13,2,.75,'#bf9c71')
  }else if(i===44){
   start(4,51,.449);
-  box(0,16.3,12.9,32,-.45,9.1,white);gable(0,16.3,13.4,32.6,8.6,1.9);
+  box(0,18.25,12.9,29,-.45,12.65,white);gable(0,18.25,13.4,29.3,12.19,1.28);
   for(let sign of [-1,1]){
-   let x=sign*5.2;
-   box(x,1,4.0,4.4,-.55,14.95,white);
-   for(let dx of [-1.72,0,1.72])box(x+dx,1,.54,4.4,14.4,3.4,white);
-   for(let dx of [-.85,.85])box(x+dx,.65,.82,.8,15.1,1.26,dark);
-   box(x,1,4.35,4.75,17.8,.34,white,tile);gable(x,1,4.5,4.84,18.14,.65);
-   for(let z=6;z<31;z+=4)box(sign*6.9,z,1.05,.82,0,8.3,white);
+   let x=sign*5.36;
+   box(x,1,4.5,4.4,-.55,16.9,white);
+   box(x+sign*.94,-1.24,.87,.14,13.87,1.73,dark);
+   column(x+sign*.94,-1.37,.28,14.04,.45,brass);
+   for(let j of [-.04,1.98])box(x+sign*2.26,j,.1,1.02,13.87,1.73,dark);
+   const p=rect(x,1,4.5,4.4);
+   const z=p.map((v,k)=>[...v,16.43+(k===1||k===2?-sign:sign)*.51+.51]);
+   const last=result.find(m=>m.special&&Math.abs(m.h-16.35)<.01&&Math.hypot(m.x-pos(x,1)[0],m.y-pos(x,1)[1])<.1);
+   if(last){last.faces.slice(0,4).forEach((s,j)=>{s.q[2]=z[(j+1)%4];s.q[3]=z[j]});last.faces[4].q=z}
+   for(let j=6;j<31;j+=4){
+    box(sign*6.9,j,1.05,.82,0,10.5,white);
+    box(sign*6.5,j+1.9,.13,1.31,5.45,4.77,'#495d60')
+   }
   }
-  box(0,.1,4.6,.6,0,3.5,'#4e3725');box(0,-.7,6,2.4,3.45,.29,white);
-  box(0,.15,4.6,.36,4.35,3.3,'#b7946e');box(0,1,.14,.14,9.8,3.25,dark);box(0,1,1.7,.14,12.25,.15,dark)
+  box(-5.65,-1.28,.88,.18,4.05,1.8,dark);box(-5.65,-1.53,1.38,.77,4,.14,stone);
+  box(0,2.06,6.4,3.38,3.15,9.27,white);box(0,.28,4.95,.22,3.78,6.83,'#90563f');
+  box(0,3.61,4.74,.31,0,3.1,dark);column(0,.32,.245,-.28,3.51,'#9b795a');
+  box(0,-.38,6.46,1.88,11.94,.39,white);arch(0,-1.34,6.52,11.27,.59,white);
+  // Ayuntamiento en el flanco oeste. Seis balconeras y un séptimo vano en la torre.
+  start(-24.4,6.8,-1.088);
+  box(0,-5.9,25.9,6.7,-.65,4.08,white);
+  box(-1.88,-4.55,22.28,9.1,3.2,4.65,white);gable(-1.88,-4.5,22.57,9.43,7.8,1.1);
+  box(11.15,-3.04,3.79,6.04,3.2,8.74,white);
+  box(0,-.09,26.55,.59,3.11,.25,stone);
+  for(let j=0;j<7;j++){
+   let x=-11.13+j*3.71;
+   windowAt(x,.08,.85,3.58,2.52,'#dacdb6');
+   box(x,.34,1.13,.05,4.53,.05,dark);
+   windowAt(x,-2.46,1.28,.18,2.45,white)
+  }
+  for(let j=0;j<=7;j++)column(-12.99+j*3.71,-.27,.16,-.49,3.71,stone);
+  clock(11.15,.06,10.19,.7);volume(rect(11.15,-1.86,2.3,2.3),11.94,15.15,dark,iron,rect(11.15,-1.86,.08,.08));
+  box(11.15,-1.86,.048,.048,15.15,1.69,iron)
  }else{
   start(0,3,.505);
   volume(rect(0,27,178,65),-80,-.34,stone,'#c4bcb0',rect(0,0,295,8.8),false);

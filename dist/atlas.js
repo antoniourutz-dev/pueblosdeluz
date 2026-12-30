@@ -72,7 +72,7 @@ function setupMap(i,specific,soloObras=false){
  box.onwheel=e=>{if(e.ctrlKey||box.matches(':focus-within')){e.preventDefault();zoom(e.deltaY<0?.85:1.18)}};
  if(specific)reg.value=lugares[i].zona;if(soloObras)reg.selectedIndex=4;select(i);fit(specific);let obs=new ResizeObserver(()=>render());obs.observe(box);cleanup=()=>{obs.disconnect();hydroJob?.abort();clearTimeout(timer);seq++}
 }
-function orthoPage(i){return wrap(`<div class="sectionhead compact"><h1>El paisaje desde el aire</h1>${btn('atlas/'+i,'Mapa','map','bare')}</div>
+function orthoPage(i){return wrap(`<div class="sectionhead compact"><h1>El paisaje desde el aire</h1>${leerPaisaje(i)}${btn('atlas/'+i,'Mapa','map','bare')}</div>
 <div class="toolbar"><select id="where" aria-label="Lugar de las ortofotos">${destino(i)}</select><select id="when" aria-label="Vuelo de referencia">${series.map(([year,name],i)=>`<option value="${i}">${name} · ${year}</option>`).join('')}</select>${btn(lugares[i].tipo?'obra/'+red.indexOf(lugares[i]):'pueblo/'+i,'Ver ficha','book')}${btn('vuelo/'+i,'Avioneta','cube')}</div>
 <div id="compare"><div id="under"></div><div id="over"></div><div id="divider"></div><div class="badges"><span id="then">1956–1957</span><span>PNOA actual</span></div><span class="credit">© IGN · CC BY 4.0 scne.es</span><div id="loading" role="status"></div><div class="zoom"><button id="zi" aria-label="Acercar">+</button><button id="zo" aria-label="Alejar">−</button><button id="resetMap" aria-label="Centrar">${ic('pin')}</button></div></div>
 <label class="slider"><b id="year">1956</b><input type="range" min="0" max="100" value="50" id="curtain" aria-label="Deslizar el límite entre las dos ortofotos"><b>Hoy</b></label><div id="requests" class="refs"></div>

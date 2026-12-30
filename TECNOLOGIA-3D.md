@@ -1,8 +1,35 @@
 # Pueblos de Luz · Realismo y fluidez
 
-## Piloto implementado en diciembre de 2026
+## Actualización del 30 de diciembre de 2026
 
-El visor actual elige Three.js sobre WebGL 2 para los 63 pueblos y Cíjara en equipos compatibles. La vía ligera de Canvas se conserva para navegadores sin aceleración, para los vuelos históricos y para el resto de destinos. La carga es local por destino y se limita a una caché de uno o tres entornos. La transición entre paradas sigue siendo discreta. La transmisión continua de 3D Tiles continúa en estudio.
+Los 111 destinos se apoyan en 104 centros distintos. La visita local y la descarga de la maqueta comparten terreno y cartografía. Una referencia de obra sitúa su entorno y a veces representa solo una captación o un punto del trazado. Los perfiles de canales, acequias y desagües se dibujan sobre los ejes disponibles de BTN. Las secciones son ilustrativas. La geometría específica de Cíjara es interpretativa.
+
+### Terreno
+
+* [WCS del IGN](https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCapabilities), cobertura Elevacion4258_2. Se han interpolado los GeoTIFF del MDT02 en una cuadrícula local de paso 2 m. El bloque m2 contiene cotas diferenciales en decímetros, con 257 × 257 muestras o 513 × 513 en los tres pilotos. La cuantificación de almacenamiento no indica precisión altimétrica. Los sectores exteriores se enlazan con el MDT05 o MDT25.
+* El perfil se calcula sobre el terreno, con escala vertical ampliada. Las superficies de agua representan la fecha del levantamiento. El conjunto no incorpora retornos láser LAS o LAZ, ni permite obtener alturas de cornisas por diferencia con los tejados.
+
+### Pares de fotogramas
+
+Se han consultado las huellas en la [Fototeca del CNIG](https://wms-fototeca.idee.es/fototeca?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) mediante GetFeatureInfo para americano_1956_57 y vuelo_pnoa_2022. De los 656 identificadores, 323 pertenecen al vuelo americano y 333 al PNOA. Se incluyen seis recortes digitales de originales de 2022, con fechas e identificadores en dist/territorio.js.
+
+| Lugar | Tomas consecutivas | Puntos comunes | Mediana de la diferencia vertical |
+| --- | --- | ---: | ---: |
+| Entrerríos | 04647 y 04648 | 954 | 0,10 px |
+| Vegaviana | 52686 y 52687 | 2.077 | 0,15 px |
+| Cíjara | 54477 y 54478 | 1.219 | 0,11 px |
+
+Se aplicaron RootSIFT, emparejamiento FLANN con umbral de razón 0,73 y estimación robusta de la matriz fundamental. La rectificación es proyectiva en los pueblos y afín en Cíjara. Los recortes finales de 1.540 × 1.540 píxeles conservan 4.250 correspondencias. La mediana se calculó antes del redondeo a décimas de píxel. Estas diferencias verticales miden alineación en imagen. Para obtener alturas métricas y mallas densas harían falta una restitución calibrada y controles independientes en tierra.
+
+### Reconstrucciones y comprobaciones
+
+Se han interpretado individualmente las fachadas de las iglesias y los ayuntamientos de las dos plazas a partir de documentación y fotos enlazadas en cada ficha. El resto de los alzados sigue siendo aproximado. Las referencias gráficas tienen fecha propia. El personaje animado es una representación artística y no retrata a una persona histórica concreta.
+
+Se comprobaron 1.385 vistas y componentes y se exportaron 111 archivos GLB. Khronos glTF Validator los procesó sin errores ni advertencias. La geometría de descarga y la vista interactiva pueden diferir en detalles de renderizado. Las pruebas manuales en navegador utilizaron la vista ligera. Las cifras de rendimiento más abajo corresponden a versiones anteriores.
+
+## Arquitectura del piloto inicial de diciembre de 2026
+
+La primera versión del piloto utilizaba Three.js sobre WebGL 2 para los 63 pueblos y Cíjara en equipos compatibles. La vía ligera de Canvas se conserva para navegadores sin aceleración, para los vuelos históricos y para el resto de destinos. La carga es local por destino y se limita a una caché de uno o tres entornos. La transición entre paradas sigue siendo discreta. La transmisión continua de 3D Tiles continúa en estudio.
 
 * `modelos/{id}.bin` contiene JSON comprimido con gzip. Los polígonos y ejes usan decímetros locales. Las cotas del MDT están codificadas en diferencias de decímetros. La cuadrícula remuestreada cubre 3,4 km de lado con 257 × 257 cotas en los pilotos y 129 × 129 en las demás localidades, unos 13,3 y 26,6 m entre muestras. Los nombres MDT05 y MDT25 indican el producto de origen.
 * El modelo se genera a partir de las huellas y trazados de BTN. Los pilotos añaden geometría interpretada sobre la ortofoto para Begoña, Fátima y el Portillo. Las imágenes de los vuelos antiguos cubren su propia fecha y se presentan en plano. Los recorridos con edificios corresponden al presente.

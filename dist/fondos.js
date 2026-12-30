@@ -2009,32 +2009,36 @@ const fichasArchivo=[
   "i": 14,
   "titulo": "La iglesia de Entrerríos en la cubierta de Imagen y memoria",
   "fecha": "1955 · según el pie del catálogo",
-  "fondo": "MAPA · Archivo fotográfico del INC · Imagen y memoria",
+  "fondo": "Archivo fotográfico del INC · © Ministerio de Agricultura, Alimentación y Medio Ambiente · Imagen y memoria, 2013",
   "url": "https://www.mapa.gob.es/dam/mapa/contenido/ministerio/archivos--bibliotecas-y-mediateca/mediateca/colonizacion/documentos/resumen-orusco.pdf#page=1",
+  "local": "fachadas/entrerrios-iglesia-1955-000.png",
   "tipo": "foto"
  },
  {
   "i": 4,
   "titulo": "Vecinos de Novelda del Guadiana junto a las fachadas",
   "fecha": "1954 · según el pie del catálogo",
-  "fondo": "MAPA · Archivo fotográfico del INC · Imagen y memoria",
+  "fondo": "Archivo fotográfico del INC · © Ministerio de Agricultura, Alimentación y Medio Ambiente · Imagen y memoria, 2013",
   "url": "https://www.mapa.gob.es/dam/mapa/contenido/ministerio/archivos--bibliotecas-y-mediateca/mediateca/colonizacion/documentos/resumen-orusco.pdf#page=14",
+  "local": "fachadas/inc-000.png",
   "tipo": "foto"
  },
  {
   "i": 7,
   "titulo": "La calle peatonal de Villafranco del Guadiana",
   "fecha": "1955 · según el pie del catálogo",
-  "fondo": "MAPA · Archivo fotográfico del INC · Imagen y memoria",
+  "fondo": "Archivo fotográfico del INC · © Ministerio de Agricultura, Alimentación y Medio Ambiente · Imagen y memoria, 2013",
   "url": "https://www.mapa.gob.es/dam/mapa/contenido/ministerio/archivos--bibliotecas-y-mediateca/mediateca/colonizacion/documentos/resumen-orusco.pdf#page=15",
+  "local": "fachadas/inc-001.png",
   "tipo": "foto"
  },
  {
   "i": 1,
   "titulo": "Aguadoras en una plaza de Guadiana",
   "fecha": "1948 · según el pie del catálogo",
-  "fondo": "MAPA · Archivo fotográfico del INC · Imagen y memoria",
+  "fondo": "Archivo fotográfico del INC · © Ministerio de Agricultura, Alimentación y Medio Ambiente · Imagen y memoria, 2013",
   "url": "https://www.mapa.gob.es/dam/mapa/contenido/ministerio/archivos--bibliotecas-y-mediateca/mediateca/colonizacion/documentos/resumen-orusco.pdf#page=17",
+  "local": "fachadas/inc-003.png",
   "tipo": "foto"
  },
  {

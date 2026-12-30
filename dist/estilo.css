@@ -165,3 +165,36 @@ dialog{background:var(--paper);border:0;border-radius:12px;color:var(--ink);widt
 @media(min-width:730px){.miradores .albumgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:729px){.miradores .albumgrid{grid-template-columns:1fr}}
 @media(max-width:650px){.toolbar.filafondo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.toolbar.filafondo input[type=search],.toolbar.filafondo label{grid-column:1/-1}.toolbar.filafondo select{padding-left:8px;min-width:0}}
+
+/* Lectura del territorio y memoria de las obras */
+.accionesPares,.pareja{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin:15px 0}
+.accionesPares a{font-size:.96rem;font-weight:650;border-bottom:2px solid transparent;padding:8px 0}
+.accionesPares [aria-current]{color:var(--red);border-color:currentColor}
+.analisis{border-top:1px solid var(--line);margin:18px 0 42px;padding-top:30px}
+.analisis h2,.lecturas h2{font-size:clamp(1.75rem,2.4vw,2.7rem);margin:9px 0 16px}
+.estereo,.lineaTerreno,.lecturas,.serieVuelos,.galeriaObra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,55px);align-items:start}
+.estereo{grid-template-columns:minmax(0,1.42fr) minmax(350px,1fr);align-items:center}
+.lineaTerreno{grid-template-columns:minmax(255px,.64fr) minmax(0,1fr);align-items:center;margin-top:25px}
+.lecturas article{border-top:1px solid var(--line);padding-top:26px}
+.lecturas h2{font-size:1.88rem}
+.lecturas small,.analisis small,.relatos small{display:block;color:var(--grey);line-height:1.52;overflow-wrap:anywhere}
+.lecturas a:not(.btn),.analisis a:not(.btn),.relatos a:not(.btn){color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.galeriaObra{grid-template-columns:repeat(auto-fit,minmax(208px,1fr));gap:18px;margin:20px 0}
+.galeriaObra figure{margin:0}.galeriaObra img{width:100%;max-width:740px;border-radius:8px}.galeriaObra figcaption{font-size:.94rem}
+.marcoPar,.topo{position:relative;overflow:hidden;border-radius:10px;background:var(--dark)}
+.analisis canvas{display:block;width:100%;height:auto}
+.marcoPar canvas,.topo canvas{cursor:crosshair;aspect-ratio:1}
+.marcoPar output,.topo>span{pointer-events:none;position:absolute;top:15px;left:15px;color:white;font-size:.92rem;padding:6px 12px;border-radius:4px;background:#102e27de}
+.serieVuelos article{background:#eee9da;padding:24px;border-radius:8px}
+.serieVuelos p{border-bottom:1px solid var(--line);padding-bottom:10px;overflow-wrap:anywhere;margin:12px 0}
+.serieVuelos p:last-child{border:0;margin-bottom:0}
+.analisis input[type=range]{display:block;cursor:pointer;width:100%;margin:0;height:34px;accent-color:var(--teal)}
+.analisis input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:var(--teal)}
+.analisis .camaras{margin-bottom:16px;flex-wrap:wrap}
+.analisis .camaras button{padding:10px 12px}
+.analisis details{margin:20px 0}.analisis summary{font-weight:bold;cursor:pointer;color:var(--teal)}
+.analisis summary,.analisis label{font-size:.94rem}.pareja select{margin-left:10px;padding:6px 26px 6px 10px}
+#infoPar,#leyendaCota{font-size:.95rem;font-weight:600;line-height:1.5;color:var(--teal);font-variant-numeric:tabular-nums}
+#lineaCota{margin-top:10px}
+@media(max-width:850px){.estereo,.lineaTerreno{grid-template-columns:minmax(0,1fr)}.marcoPar,.topo{width:min(100%,550px);justify-self:center}.analisis{padding-top:20px}.analisis .camaras button{padding:9px 8px}.filtrosNotas{flex-wrap:wrap}}
+@media(max-width:690px){.lecturas,.serieVuelos{grid-template-columns:minmax(0,1fr)}.accionesPares{gap:6px 13px}.accionesPares a{font-size:.85rem}.analisis .actions{gap:8px}.analisis .btn{font-size:.84rem;padding:10px}.analisis .camaras button{font-size:.8rem}.filtrosNotas select{width:100%;min-width:0}.filtrosNotas{display:grid;grid-template-columns:minmax(0,1fr)}.galeriaObra{grid-template-columns:1fr}}

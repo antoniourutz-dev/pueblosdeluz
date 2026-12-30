@@ -45,7 +45,7 @@ function meshTown(src){
    let U=mid(D,A),V=mid(B,C);
    faces.push({q:[D,A,U],col:dark(wall,.89),side:true},{q:[B,C,V],col:dark(wall,.8),side:true},{q:[A,B,V,U],col:roof},{q:[U,V,C,D],col:dark(roof,.79)})
   }else faces.push({q:tops,col:roof})
-  buildings.push({x,y,h,r,p,faces})
+  buildings.push({x,y,h,r,p,faces,fid:b.fid})
  }
  return buildings
 }
@@ -91,7 +91,7 @@ function buildSurface(src,buildings,photo,waterOn,flight){
   ctx=outer
  }
  for(let b of buildings){
-  if(b.special&&b.z>1)continue;
+  if(b.special&&(b.z>1||!b.p.length))continue;
   ctx.save();ctx.translate(b.h*.7,b.h*.38);paint(b.p,'#301e124d');ctx.restore()
  }
  return {tile,fine,detail,pixels:new Uint32Array(ctx.getImageData(0,0,N,N).data.buffer)}

@@ -8,7 +8,7 @@ export function construir(src,bodies,dem,detalle=true){
  const root=new T.Group(),blocks=new Map(),assets=new Map();
  root.name=src.name||'Pueblos de Luz';
  root.userData={centro:[src.lon,src.lat],cotaOrigen:dem.avg,unidad:'m',ejes:'X este, Y arriba, Z sur',
-  fuente:'Huellas BTN y MDT'+src.step+' © IGN · CC BY 4.0 scne.es',tipo:'Modelo interpretativo actual. Cubiertas, alturas y fachadas estimadas.'};
+  fuente:'Huellas BTN, '+(src.laser?'MDT02 derivado de LiDAR y ':'')+'MDT'+src.step+' © IGN · CC BY 4.0 scne.es',tipo:'Modelo interpretativo actual. Cubiertas, alturas y fachadas estimadas.'};
  function add(label,q,c,offset=0,zone=''){
   const key=label+zone;
   if(!blocks.has(key))blocks.set(key,{label,v:[],color:[],uv:[],zone});
@@ -76,7 +76,44 @@ export function construir(src,bodies,dem,detalle=true){
   const w=p.kind.includes('carretera')?3.2:2.55;
   ribbon(p,w+.87,'#d3bf9e','Aceras',.055);ribbon(p,w,'#999288','Vías',.09)
  }
- for(const w of src.water)if(w.line&&!w.buried&&!w.kind.includes('presa')&&/ACEQUIA|CANAL|DESAG/.test(w.sub))ribbon(w.p,1.25,'#348c9b','Riego',.22);
+ // Sección orientativa sobre cada eje cartográfico. No se asigna a una obra la anchura de otra.
+ for(const w of src.water){
+  if(!w.line||w.buried)continue;
+  const dam=w.kind.includes('presa');
+  if((dam&&src.id===63)||(!dam&&!/ACEQUIA|CANAL|DRENAJE/.test(w.sub)))continue;
+  const canal=w.sub.includes('CANAL'),round=canal&&/Zújar|Dehesas/i.test(w.title);
+  const width=dam?3.5:canal?2.9:.67;
+  const mat=dam?'Coronaciones':'Cauce';
+  for(let j=1;j<w.p.length;j++){
+   const [x,y]=w.p[j-1],dx=w.p[j][0]-x,dy=w.p[j][1]-y,len=Math.hypot(dx,dy);
+   if(len<.1)continue;
+   const steps=Math.ceil(len/5);
+   const section=(k)=>{
+    const a=x+dx*k/steps,b=y+dy*k/steps;
+    if(Math.max(Math.abs(a),Math.abs(b))>1180)return null;
+    const h=dem.height(a,b);
+    const pt=(d,z)=>[a+dy/len*d,b-dx/len*d,h+z];
+    return {pt,h}
+   };
+   let prev=section(0);
+   for(let k=1;k<=steps;k++){
+    const cur=section(k);
+    if(prev&&cur){
+     const surface=(a,z,b,t,c,label=mat)=>add(label,[prev.pt(a,z),cur.pt(a,z),cur.pt(b,t),prev.pt(b,t)],c);
+     surface(-width,.19,width,.19,dam?'#90877b':'#438087',dam?mat:'Riego');
+     for(let side of [-1,1]){
+      const r=width*side,e=side*(width+(dam?.04:canal?.62:.18)),edge=e+side*(dam?.34:canal?.32:.12),high=dam?1.06:canal?.85:.46;
+      if(round){
+       surface(r,.19,.5*(e+r),.36,'#c7bdac');
+       surface(.5*(e+r),.36,e,high,'#b7b2a1')
+      }else surface(r,.19,e,high,'#bfb5a5');
+      surface(e,high,edge,high,'#e1d7bc');surface(edge,high,edge,dam?-2:-.26,'#9b9383')
+     }
+    }
+    prev=cur
+   }
+  }
+ }
  for(const [key,m] of blocks){
   if(!m.v.length)continue;
   const geo=new T.BufferGeometry();
@@ -87,11 +124,12 @@ export function construir(src,bodies,dem,detalle=true){
   mesh.castShadow=['Fachadas','Monumento','Cubiertas'].includes(m.label);mesh.receiveShadow=true;
   root.add(mesh)
  }
- const n=dem.n-1;
+ const axis=dem.axis,n=axis.length-1;
  const land=new T.PlaneGeometry(3400,3400,n,n);land.rotateX(-Math.PI/2);
  const pos=land.attributes.position,cols=new Float32Array(pos.count*3);
  for(let k=0;k<pos.count;k++){
-  const x=pos.getX(k),y=pos.getZ(k),z=dem.height(x,y);pos.setY(k,z);
+  const x=axis[k%(n+1)],y=axis[Math.floor(k/(n+1))],z=dem.height(x,y);
+  pos.setXYZ(k,x,z,y);land.attributes.uv.setXY(k,x/3400+.5,.5-y/3400);
   const col=tint(src.id===63&&Math.abs(z+1.5)<.2&&y*.875-x*.484<0?'#377584':'#b8b68c');col.toArray(cols,k*3)
  }
  land.setAttribute('color',new T.BufferAttribute(cols,3));land.computeVertexNormals();
