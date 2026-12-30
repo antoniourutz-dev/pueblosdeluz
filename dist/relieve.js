@@ -57,18 +57,33 @@ function generarRelieve(src){
  return {height,points,N,avg,light:{points:light,N:1+(N-1)/2}}
 }
 // Rasterización de la malla con textura corregida en perspectiva y búfer de profundidad.
-function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal){
+function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
  const w=buf.width,h=buf.height,px=new Uint32Array(buf.data.buffer),kx=w/W,ky=h/H;
- const projected=model.projected??=model.points.map(()=>new Float64Array(6));
+ const projected=model.projected??=model.points.map(()=>new Float64Array(10));
  for(let k=0;k<projected.length;k++){
   const p=model.points[k],q=view(p),s=screen(q),d=q[2],r=projected[k];
-  r[0]=s[0]*kx;r[1]=s[1]*ky;r[2]=d;r[3]=1/d;r[4]=p[3]/d;r[5]=p[4]/d
+  r[0]=s[0]*kx;r[1]=s[1]*ky;r[2]=d;r[3]=1/d;r[4]=p[3]/d;r[5]=p[4]/d;r[6]=q[0];r[7]=q[1];r[8]=p[3];r[9]=p[4]
  }
  zbuf.fill(0);
  let start=clamp(Math.round(h/2-focal*Math.tan(tilt)*ky),0,h);
  px.fill(0xffc7e0e2,start*w);px.fill(0,0,start*w);
  function triangle(A,B,C){
-  if(A[2]<1||B[2]<1||C[2]<1)return;
+  if(A[2]<1||B[2]<1||C[2]<1){
+   // La cámara al nivel de la coronación corta varias celdas del MDT.
+   // Recortar en 3D antes de dividir por la profundidad evita huecos junto al muro.
+   if(A[2]<1&&B[2]<1&&C[2]<1)return;
+   const poly=[A,B,C],cut=[];
+   for(let j=0;j<3;j++){
+    const a=poly[j],b=poly[(j+1)%3];
+    if(a[2]>=1)cut.push(a);
+    if((a[2]<1)===(b[2]<1))continue;
+    const t=(1-a[2])/(b[2]-a[2]),at=k=>a[k]+(b[k]-a[k])*t;
+    const p=screen([at(6),at(7),1]);
+    cut.push([p[0]*kx,p[1]*ky,1,1,at(8),at(9)])
+   }
+   for(let k=2;k<cut.length;k++)triangle(cut[0],cut[k-1],cut[k]);
+   return
+  }
   let left=Math.max(0,Math.ceil(Math.min(A[0],B[0],C[0]))),right=Math.min(w-1,Math.floor(Math.max(A[0],B[0],C[0])));
   let top=Math.max(0,Math.ceil(Math.min(A[1],B[1],C[1]))),bot=Math.min(h-1,Math.floor(Math.max(A[1],B[1],C[1])));
   if(right<left||bot<top)return;
@@ -83,6 +98,7 @@ function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal){
     const z=1/inv;
     let tx=(A[4]*u+B[4]*v+C[4]*t)*z,ty=(A[5]*u+B[5]*v+C[5]*t)*z;
     let val=tex[((ty|0)<<11)+(tx|0)];
+    if(fine&&tx>=896&&ty>=896&&tx<1152&&ty<1152)val=fine[Math.floor((ty-896)*6.25)*1600+Math.floor((tx-896)*6.25)];
     if(z>610){let fade=Math.min(1,(z-610)/1050),l=1-fade;val=0xff000000|((val&255)*l+226*fade)|(((val>>8&255)*l+224*fade)<<8)|(((val>>16&255)*l+199*fade)<<16)}
     px[j]=val;zbuf[j]=inv
    }

@@ -32,6 +32,22 @@ for(const [file] of fotos)assert(existsSync(join(root,'img',file)),file);
 for(const d of materiales)assert(d.credito&&d.titulo&&pueblos[d.pueblo]&&d.ruta&&!d.ruta.includes('..'));
 for(const k of Object.keys(modelos))assert(run('estudio(modelos['+k+'][0]).polys.length')>0);
 const checks=['home()','historia()','agua()','colonos()','familias()','catalog()','archivo()','sourcesPage()','infraestructura()','rutasPage()'];
+const {historiasLocales,fichasArchivo}=run('({historiasLocales,fichasArchivo})');
+assert(historiasLocales.length>=121&&fichasArchivo.length>=165);
+for(const h of historiasLocales)assert(lugares[h.i]&&h.titulo&&h.texto&&h.fuente&&/^https?:/.test(h.url));
+for(const f of fichasArchivo){
+ assert(f.fecha&&f.titulo&&f.fondo&&/^https?:/.test(f.url),f.titulo);
+ if(f.local)assert(existsSync(join(root,f.local)),f.local);
+}
+for(let i=0;i<64;i++){
+ assert(historiasLocales.some(h=>h.i===i),lugares[i].name);
+ assert(fichasArchivo.some(f=>f.i===i||f.relacionados?.includes(i)),lugares[i].name);
+ assert(existsSync(join(root,'modelos',i+'.bin')));
+ checks.push('fototeca('+i+')','historiasDe('+i+')','fondosLugar('+i+')');
+}
+assert.equal(run('seguirPersona({x:1,y:0,yaw:0,tilt:0},0,0,()=>true).avatar'),undefined);
+assert.equal(run('seguirPersona({x:1,y:0,yaw:0,tilt:0},0,0,()=>false).avatar.x'),1);
+assert(run('postura({phase:1,stride:1}).every(({p,q})=>p.concat(q).every(Number.isFinite))'));
 const tours=run('rutasAgua');
 assert.equal(tours.length,13);
 const stops=new Set(tours.flatMap(t=>t.paradas));

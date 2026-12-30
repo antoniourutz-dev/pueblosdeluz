@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Control de fluidez · Pueblos de Luz</title>
-<h2>Prueba de dibujo a 1172 × 592 · calidad automática</h2><pre id="result"></pre><canvas id="bench" style="width:1172px;height:592px"></canvas>
-<script src="../dist/pueblos.js"></script><script src="../dist/red.js"></script><script src="../dist/atlas.js"></script><script src="../dist/modelo.js"></script><script src="../dist/relieve.js"></script><script src="../dist/motor.js"></script><script src="../dist/visita.js"></script>
+<base href="../dist/"><h2>Prueba de dibujo a 1172 × 592 · calidad automática</h2><pre id="result"></pre><canvas id="bench" style="width:1172px;height:592px"></canvas>
+<script src="../dist/pueblos.js"></script><script src="../dist/red.js"></script><script src="../dist/atlas.js"></script><script src="../dist/modelo.js"></script><script src="../dist/relieve.js"></script><script src="../dist/motor.js"></script><script src="../dist/parcelas.js"></script><script src="../dist/persona.js"></script><script src="../dist/visita.js"></script>
 <script>
 const log=t=>document.getElementById('result').textContent+=t+'\n';
 log('WebGL2 '+!!document.createElement('canvas').getContext('webgl2')+' · WebGPU API '+!!navigator.gpu);
@@ -12,7 +12,7 @@ async function run(){
  for(let i of [44,14,63]){
  let start=performance.now();
  const data=await terrain(i,new AbortController().signal),src=data.src;
- const b=meshTown(src),road=nearWay(src.roads,0,0,true);log(lugares[i].name+' · '+b.length+' cuerpos · PNOA '+!!data.photo+' · '+Math.round(performance.now()-start)+' ms datos');
+ const b=hitos(src,meshTown(src)),road=nearWay(src.roads,0,0,true);log(lugares[i].name+' · '+b.length+' cuerpos · PNOA '+!!data.photo+' · '+Math.round(performance.now()-start)+' ms datos');
  for(let flight of (i===63?[true]:[true,false])){
  let t=performance.now();
  const eng=createScene(canvas,src,b,data.photo,true,flight),setup=performance.now()-t;

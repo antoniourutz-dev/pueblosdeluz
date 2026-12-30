@@ -1,0 +1,172 @@
+import * as T from './vendor/three/three.module.min.js';
+import {construir,dispose} from './ciudad.mjs';
+
+// Materiales procedurales a escala local, independientes de la fotografía de las cubiertas.
+function textura(roof){
+ const n=256,buf=new Uint8Array(n*n*4);let seed=611;
+ for(let j=0;j<n*n;j++){
+  const x=j%n,y=Math.floor(j/n);seed=seed*16807%2147483647;
+  const noise=seed/2147483647;
+  let c=roof?180+34*Math.cos(x*Math.PI/8)+20*((y%32)/32)+noise*14:218+noise*36;
+  if(roof&&y%32<2)c*=.65;
+  buf.set([c,c,c,255],j*4)
+ }
+ const tex=new T.DataTexture(buf,n,n);
+ tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(roof?.36:.74,roof?.38:.74);
+ tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+ return tex
+}
+function avion(){
+ const group=new T.Group();
+ function part(x,y,z,w,h,d,c,rot=0){
+  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.5}));
+  m.position.set(x,y,z);m.rotation.z=rot;group.add(m)
+ }
+ const cream='#eee4cc',red='#aa402b',blue='#163b42';
+ const body=new T.Mesh(new T.SphereGeometry(1,20,16),new T.MeshStandardMaterial({color:cream,roughness:.52}));
+ body.scale.set(.65,.62,3.55);group.add(body);
+ part(0,.41,-.5,1.12,.62,1.56,blue);part(0,.78,-.44,10.22,.13,1.45,cream);
+ part(0,.1,3,3.74,.12,.8,cream);part(0,.68,3,.12,1.28,.73,red);
+ for(const side of [-1,1]){
+  part(4.86*side,.78,-.44,.55,.14,1.46,red);part(4.34*side,.78,-.44,.12,.14,1.46,blue);
+  part(1.61*side,.21,-.37,2.59,.07,.07,blue,.431*side);
+  part(.71*side,-.66,-.54,.12,.77,.1,cream,.46*side);
+  part(.85*side,-.99,-.54,.24,.46,.54,'#2d2925');part(1.71*side,.1,3,.38,.14,.82,red)
+ }
+ return group
+}
+function caminante(){
+ const group=new T.Group(),up=new T.Vector3(0,1,0),temp=new T.Vector3();
+ group.updatePose=(a,level)=>{
+  const pieces=postura(a);
+  for(let k=0;k<pieces.length;k++){
+   let {p,q,rx,ry,c,r}=pieces[k],mesh=group.children[k];
+   if(!mesh){
+    mesh=new T.Mesh(new T.CylinderGeometry(r,1,1,16),new T.MeshStandardMaterial({color:c,roughness:.9}));
+    mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
+   }
+   mesh.position.set((p[0]+q[0])/2,(p[2]+q[2])/2,-(p[1]+q[1])/2);
+   temp.set(q[0]-p[0],q[2]-p[2],p[1]-q[1]);
+   mesh.scale.set(rx,temp.length(),ry);mesh.quaternion.setFromUnitVectors(up,temp.normalize())
+  }
+  group.position.set(a.x,level+.095,a.y);group.rotation.y=-a.yaw
+ };
+ return group
+}
+function arboleda(trees,dem){
+ if(!trees.length)return null;
+ const g=new T.Group(),mat=new T.Matrix4(),vec=new T.Vector3(),rot=new T.Quaternion(),sc=new T.Vector3();
+ const crowns=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({roughness:1,flatShading:true}),trees.length*4);
+ const trunks=new T.InstancedMesh(new T.CylinderGeometry(.098,.25,1,7),new T.MeshStandardMaterial({color:'#695241'}),trees.length);
+ trees.forEach(({x,y,h,n},k)=>{
+  const base=dem.height(x,y);
+  trunks.setMatrixAt(k,mat.makeScale(1,h*.61,1).setPosition(x,base+h*.245,y));
+  for(let j=0;j<4;j++){
+   const a=j*2.08+n,d=j?.246:0;
+   vec.set(x+h*d*Math.cos(a),base+h*(j?.57:.76),y+h*d*Math.sin(a));
+   rot.setFromEuler(new T.Euler(.12,a,.18));sc.set(.32*h,.24*h,.31*h);
+   crowns.setMatrixAt(k*4+j,mat.compose(vec,rot,sc));
+   crowns.setColorAt(k*4+j,new T.Color().setHSL(.212+n*.006,.25+.016*n,.062+(j?.008:.039)+n*.006))
+  }
+ });
+ crowns.castShadow=trunks.castShadow=true;crowns.receiveShadow=true;g.add(crowns,trunks);return g
+}
+export function iniciarGPU(canvas,context,src,bodies,dem,base,flight){
+ const renderer=new T.WebGLRenderer({canvas,context,antialias:true,alpha:false});
+ renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,5700);
+ scene.add(camera);
+ const sky=new T.Mesh(new T.SphereGeometry(4000,32,20),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 ray;
+  void main(){
+   vec3 dir=normalize(ray);float up=max(0.,dir.y);
+   vec3 sky=mix(vec3(.84,.80,.69),vec3(.09,.34,.62),pow(up,.45));
+   float sun=max(dot(dir,normalize(vec3(-.84,1.,-.51))),0.);
+   sky+=vec3(1.,.8,.52)*(.4*pow(sun,15.)+6.*pow(sun,1600.));
+   gl_FragColor=vec4(sky,1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+  }`
+ }));
+ scene.add(sky);scene.fog=new T.Fog('#e7dec9',flight?420:190,flight?1670:800);
+ const root=construir(src,bodies,dem,true);scene.add(root);
+ const ground=root.getObjectByName('Terreno');
+ ground.material.vertexColors=false;
+ let surface=new T.CanvasTexture(base.ground());
+ surface.colorSpace=T.SRGBColorSpace;surface.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ ground.material.map=surface;
+ let texture;
+ if(src.detail){
+  // La ventana de 425 m comparte los mismos vértices del MDT general.
+  const n=(dem.n-1)/8,geo=new T.PlaneGeometry(425,425,n,n);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  for(let j=0;j<pos.count;j++)pos.setY(j,dem.height(pos.getX(j),pos.getZ(j)));
+  geo.computeVertexNormals();
+  texture=new T.CanvasTexture(base.detail());texture.colorSpace=T.SRGBColorSpace;texture.needsUpdate=true;texture.anisotropy=surface.anisotropy;
+  const mat=new T.MeshStandardMaterial({map:texture,roughness:.93,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const patch=new T.Mesh(geo,mat);patch.receiveShadow=true;scene.add(patch)
+ }
+ const tiles=textura(true),plaster=textura(false);
+ for(const m of root.children){
+  if(m.name==='Cubiertas'||m.name==='Fachadas'||m.name==='Monumento'){
+   const roof=m.name==='Cubiertas',mat=m.material;mat.map=mat.bumpMap=roof?tiles:plaster;
+   mat.bumpScale=roof?.047:.012
+  }
+ }
+ const leaves=arboleda(base.trees,dem);if(leaves)scene.add(leaves);
+ const figure=flight?avion():caminante();(flight?camera:scene).add(figure);
+ const light=new T.DirectionalLight('#fff0d3',2.45);
+ scene.add(new T.HemisphereLight('#e2efff','#ceb387',1.72),light,light.target);
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ light.castShadow=true;light.shadow.bias=-.0002;light.shadow.normalBias=.045;
+ const size=canvas.clientWidth<700?1024:2048;
+ light.shadow.mapSize.set(size,size);
+ const radius=flight?365:84;
+ Object.assign(light.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.5,far:2300});light.shadow.camera.updateProjectionMatrix();
+ let width,height,ratio,lastCenter=null,active=null,third=null;
+ const detail=root.children.filter(m=>m.name.startsWith('Huecos'));
+ function draw(cam,water){
+  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+  const scale=Math.min(devicePixelRatio||1,[.78,1.1,1.75][cam.quality],Math.sqrt(2950000/(w*h)));
+  if(w!==width||h!==height||scale!==ratio||third!==!!cam.avatar){
+   third=!!cam.avatar;
+   width=w;height=h;ratio=scale;
+   renderer.setPixelRatio(scale);renderer.setSize(w,h,false);camera.aspect=w/h;
+   camera.fov=2*Math.atan2(h/2,Math.min(h*(cam.avatar?.94:1.04),w*.84))*180/Math.PI;camera.updateProjectionMatrix()
+  }
+  // Mantener los pies y la cámara sobre la coronación, incluso si el MDT interpola el talud.
+  const floor=(x,y)=>src.id===63&&Math.abs(.875*x+.484*(y-3))<147.5&&Math.abs(.875*(y-3)-.484*x)<4.4?0:dem.height(x,y);
+  const alt=flight?dem.height(cam.x,cam.y):floor(cam.x,cam.y);
+  camera.position.set(cam.x,cam.z+alt,cam.y);camera.rotation.set(-cam.tilt,-cam.yaw,0,'YXZ');sky.position.copy(camera.position);
+  if(surface.image!==base.ground()){surface.image=base.ground();surface.needsUpdate=true}
+  if(texture&&texture.image!==base.detail()){texture.image=base.detail();texture.needsUpdate=true}
+  const irrigation=root.getObjectByName('Riego');if(irrigation)irrigation.visible=water;
+  const road=root.getObjectByName('Vías'),walk=root.getObjectByName('Aceras');
+  if(road)road.visible=!flight||cam.z<65;if(walk)walk.visible=!flight||cam.z<65;
+  for(let m of detail){
+   const b=m.geometry.boundingSphere;
+   m.visible=b.center.distanceTo(camera.position)-b.radius<[86,148,220][cam.quality]
+  }
+  if(flight){
+   figure.visible=!cam.orbit;const d=21;
+   figure.position.set(0,-d*.32*Math.tan(camera.fov*Math.PI/360),-d);figure.rotation.set(.64*cam.tilt+cam.climb,0,-cam.bank);
+   figure.scale.setScalar(Math.min(1,camera.aspect*.72))
+  }else{
+   figure.visible=!!cam.avatar;
+   if(figure.visible)figure.updatePose(cam.avatar,floor(cam.avatar.x,cam.avatar.y))
+  }
+  const anchor=flight?new T.Vector3(0,0,0):camera.position;
+  if(!lastCenter||lastCenter.distanceTo(anchor)>20){
+   light.position.copy(anchor).add(new T.Vector3(-640,880,-385));
+   light.target.position.copy(anchor);lastCenter=anchor.clone();renderer.shadowMap.needsUpdate=true
+  }
+  const shadows=cam.quality!==0;
+  if(shadows!==active){renderer.shadowMap.enabled=shadows;renderer.shadowMap.needsUpdate=true;active=shadows}
+  renderer.shadowMap.autoUpdate=figure.visible&&!flight;
+  renderer.render(scene,camera)
+ }
+ return {draw,close(){light.shadow.dispose();dispose(scene);tiles.dispose();plaster.dispose();renderer.dispose();renderer.forceContextLoss()}}
+}

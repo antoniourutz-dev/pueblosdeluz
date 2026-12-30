@@ -1,10 +1,20 @@
 # Pueblos de Luz · Realismo y fluidez
 
-## Decisión de arquitectura
+## Piloto implementado en diciembre de 2026
+
+El visor actual elige Three.js sobre WebGL 2 para los 63 pueblos y Cíjara en equipos compatibles. La vía ligera de Canvas se conserva para navegadores sin aceleración, para los vuelos históricos y para el resto de destinos. La carga es local por destino y se limita a una caché de uno o tres entornos. La transición entre paradas sigue siendo discreta. La transmisión continua de 3D Tiles continúa en estudio.
+
+* `modelos/{id}.bin` contiene JSON comprimido con gzip. Los polígonos y ejes usan decímetros locales. Las cotas del MDT están codificadas en diferencias de decímetros. La cuadrícula remuestreada cubre 3,4 km de lado con 257 × 257 cotas en los pilotos y 129 × 129 en las demás localidades, unos 13,3 y 26,6 m entre muestras. Los nombres MDT05 y MDT25 indican el producto de origen.
+* El modelo se genera a partir de las huellas y trazados de BTN. Los pilotos añaden geometría interpretada sobre la ortofoto para Begoña, Fátima y el Portillo. Las imágenes de los vuelos antiguos cubren su propia fecha y se presentan en plano. Los recorridos con edificios corresponden al presente.
+* La escena acelerada usa materiales con relieve, sombras, arbolado instanciado, detalle de huecos por distancia y resolución adaptativa. El personaje articulado sigue el desplazamiento. Si se acerca a un obstáculo, la cámara reduce su distancia hasta pasar a primera persona al quedar sin espacio.
+* `node scripts/modelos.mjs` verifica identificación, geometría y estructura glTF. El GLB conserva coordenadas del origen y atribución en los metadatos. Los ejes son X este, Y arriba y Z sur. Los ficheros no son levantamientos topográficos ni escaneos fotogramétricos.
+* Las pruebas funcionales en navegador se han realizado con la vista ligera. Falta medir el renderizado acelerado en GPU física y en dispositivos móviles. El banco siguiente es histórico y no mide la nueva versión.
+
+## Decisión de arquitectura previa al piloto
 
 Mantener la visita ligera en los 63 núcleos y probar **Three.js con 3D Tiles** en un corredor piloto. El objetivo es descender desde la avioneta hasta una calle sin cambiar de visor. La cámara, la posición, el periodo y la ficha histórica deben sobrevivir al cambio de escala. El piloto propuesto empieza en la plaza de Entrerríos, continúa en el entorno de Vegaviana y usa la presa de Cíjara para comprobar pendientes, láminas de agua y visibilidad.
 
-La versión actual dibuja la escena en Canvas 2D con proyección 3D en JavaScript. Procesa entornos locales y cambia de lugar por paradas. Las rutas todavía requieren saltos entre escenas. Esta decisión sobre el futuro motor es una recomendación de ingeniería. En el navegador de las pruebas no se pudo obtener un contexto WebGL 2 ni un adaptador WebGPU. Los resultados siguientes corresponden exclusivamente a la vía por CPU.
+La versión anterior dibujaba la escena en Canvas 2D con proyección 3D en JavaScript. Procesa entornos locales y cambia de lugar por paradas. Las rutas todavía requieren saltos entre escenas. Esta decisión sobre el futuro motor es una recomendación de ingeniería. En el navegador de las pruebas no se pudo obtener un contexto WebGL 2 ni un adaptador WebGPU. Los resultados siguientes corresponden exclusivamente a la vía por CPU.
 
 ## Qué se ha medido
 

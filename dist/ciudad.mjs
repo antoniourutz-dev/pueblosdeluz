@@ -1,0 +1,114 @@
+import * as T from './vendor/three/three.module.min.js';
+const clamp=T.MathUtils.clamp;
+const colors=new Map();
+function tint(c){if(!colors.has(c))colors.set(c,new T.Color(c));return colors.get(c)}
+// Convención glTF en metros. +X este, +Y arriba y -Z norte.
+// La geometría está separada del visor para poder exportarla sin conexión a la GPU.
+export function construir(src,bodies,dem,detalle=true){
+ const root=new T.Group(),blocks=new Map(),assets=new Map();
+ root.name=src.name||'Pueblos de Luz';
+ root.userData={centro:[src.lon,src.lat],cotaOrigen:dem.avg,unidad:'m',ejes:'X este, Y arriba, Z sur',
+  fuente:'Huellas BTN y MDT'+src.step+' © IGN · CC BY 4.0 scne.es',tipo:'Modelo interpretativo actual. Cubiertas, alturas y fachadas estimadas.'};
+ function add(label,q,c,offset=0,zone=''){
+  const key=label+zone;
+  if(!blocks.has(key))blocks.set(key,{label,v:[],color:[],uv:[],zone});
+  const m=blocks.get(key),col=tint(c);
+  const tris=q.length===3?[[0,1,2]]:q.length===4?[[0,1,2],[0,2,3]]:T.ShapeUtils.triangulateShape(q.map(([x,y])=>new T.Vector2(x,y)),[]);
+  const upright=Math.abs(q[0][2]-q.at(-1)[2])>.01&&label!=='Cubiertas';
+  for(let f of tris)for(let k of f){
+   const [x,y,z]=q[k];m.v.push(x,z+offset,y);m.color.push(col.r,col.g,col.b);
+   m.uv.push(upright?Math.hypot(x-q[0][0],y-q[0][1]):x,upright?z:y)
+  }
+ }
+ function openings(wall,alt,zone,rich){
+  const [a,b]=wall.q,l=wall.l,h=wall.h;
+  if(l<1.6||wall.ind)return;
+  const u=(b[0]-a[0])/l,v=(b[1]-a[1])/l;
+  const at=(d,z,r)=>[a[0]+u*d+v*r,a[1]+v*d-u*r,z];
+  const pane=(x,y,w,h,r,c)=>add('Huecos',[at(x,y,r),at(x+w,y,r),at(x+w,y+h,r),at(x,y+h,r)],c,alt,zone);
+  const n=clamp(Math.round(l/3.6),1,14),levels=wall.church?1:clamp(Math.round(h/3.25),1,4);
+  if(rich){pane(0,-.04,l,.39,.032,'#998773');pane(0,h-.23,l,.21,.08,'#7c5039')}
+  for(let j=0;j<n;j++)for(let f=0;f<levels;f++){
+   const door=f===0&&j===wall.s%n,w=Math.min(l/n*.65,door?1.32:1.04);
+   const cx=(j+.5)*l/n,x=cx-w*.5,y=f*h/levels+(door?0:wall.church?4.7:1.03),h2=Math.min(door?2.36:1.34,h/levels*.91-(door?0:1.03));
+   if(h2<.24)continue;
+   if(rich)pane(x-.09,y-.075,w+.18,h2+.17,.045,'#c7b394');
+   pane(x,y,w,h2,.065,door?(wall.s%2?'#623b2a':'#2e5045'):'#233b40');
+   if(!rich)continue;
+   pane(cx-.025,y,.05,h2,.09,door?'#321e18':'#e4d7b6');
+   if(door){
+    pane(x+w-.23,y+.96,.13,.055,.12,'#e0b370');
+    for(let k=0;k<2;k++)pane(x+.09+k*w*.5,y+.21,w*.5-.18,h2-.45,.083,wall.s%2?'#774834':'#385f52')
+   }else{
+    pane(x,y+h2*.67,w,.06,.085,'#dbcaac');
+    pane(x-.12,y-.08,w+.24,.095,.15,'#976345');
+    if(wall.s%3&&l/n>2.6){pane(x-.37,y,.3,h2,.057,'#486857');pane(x+w+.07,y,.3,h2,.057,'#486857')}
+   }
+  }
+ }
+ for(const b of bodies){
+  const alt=b.anchor?(src.id===63?0:dem.height(...b.anchor)):dem.height(b.x,b.y);
+  const center=Math.hypot(b.x,b.y),zone=' '+Math.floor(b.x/110)+' '+Math.floor(b.y/110);
+  let minZ=0;
+  if(!b.special)for(const p of b.p)minZ=Math.min(minZ,dem.height(...p)-alt);
+  for(const s of b.faces){
+   const label=b.special?'Monumento':s.wall||s.side?'Fachadas':'Cubiertas';
+   let q=s.q;
+   if(s.wall)q=q.map(([x,y,z])=>[x,y,z===0?minZ-.15:z]);
+   add(label,q,s.albedo||s.col,alt);
+   if(detalle&&s.wall&&center<590)openings(s,alt,zone,center<145)
+  }
+ }
+ // Ejes de calle y de riego muestreados sobre el MDT.
+ function ribbon(p,w,col,label,h){
+  for(let k=1;k<p.length;k++){
+   const a=p[k-1],b=p[k],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y);
+   if(l<.2||Math.max(Math.abs(a[0]+b[0]),Math.abs(a[1]+b[1]))>2900+l)continue;
+   const m=Math.ceil(l/8),point=(t,s)=>{
+    let X=a[0]+t*x+s*w*y/l,Y=a[1]+t*y-s*w*x/l;
+    return [X,Y,dem.height(X,Y)+h]
+   };
+   for(let j=0;j<m;j++)add(label,[point(j/m,-1),point(j/m,1),point((j+1)/m,1),point((j+1)/m,-1)],col)
+  }
+ }
+ for(const p of src.roads){
+  if(!/urbana|carretera/.test(p.kind))continue;
+  const w=p.kind.includes('carretera')?3.2:2.55;
+  ribbon(p,w+.87,'#d3bf9e','Aceras',.055);ribbon(p,w,'#999288','Vías',.09)
+ }
+ for(const w of src.water)if(w.line&&!w.buried&&!w.kind.includes('presa')&&/ACEQUIA|CANAL|DESAG/.test(w.sub))ribbon(w.p,1.25,'#348c9b','Riego',.22);
+ for(const [key,m] of blocks){
+  if(!m.v.length)continue;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(m.v,3));geo.setAttribute('color',new T.Float32BufferAttribute(m.color,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(m.uv,2));geo.computeVertexNormals();geo.computeBoundingSphere();
+  if(!assets.has(m.label))assets.set(m.label,new T.MeshStandardMaterial({name:m.label,vertexColors:true,side:T.DoubleSide,roughness:m.label==='Riego'?.28:.89}));
+  const mesh=new T.Mesh(geo,assets.get(m.label));mesh.name=key;
+  mesh.castShadow=['Fachadas','Monumento','Cubiertas'].includes(m.label);mesh.receiveShadow=true;
+  root.add(mesh)
+ }
+ const n=dem.n-1;
+ const land=new T.PlaneGeometry(3400,3400,n,n);land.rotateX(-Math.PI/2);
+ const pos=land.attributes.position,cols=new Float32Array(pos.count*3);
+ for(let k=0;k<pos.count;k++){
+  const x=pos.getX(k),y=pos.getZ(k),z=dem.height(x,y);pos.setY(k,z);
+  const col=tint(src.id===63&&Math.abs(z+1.5)<.2&&y*.875-x*.484<0?'#377584':'#b8b68c');col.toArray(cols,k*3)
+ }
+ land.setAttribute('color',new T.BufferAttribute(cols,3));land.computeVertexNormals();
+ const landMesh=new T.Mesh(land,new T.MeshStandardMaterial({name:'MDT',vertexColors:true,roughness:.96}));
+ landMesh.name='Terreno';landMesh.receiveShadow=true;root.add(landMesh);
+ return root
+}
+export function dispose(root){
+ const materials=new Set(),textures=new Set();
+ root.traverse(m=>{m.geometry?.dispose();if(m.material)materials.add(m.material)});
+ for(const m of materials){if(m.map)textures.add(m.map);if(m.bumpMap)textures.add(m.bumpMap);m.dispose()}
+ textures.forEach(t=>t.dispose());root.clear()
+}
+export async function exportar(src,bodies,dem){
+ const {GLTFExporter}=await import('./vendor/three/GLTFExporter.js');
+ const root=construir(src,bodies,dem,false);
+ try{
+  return await new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:false})
+ }finally{dispose(root)}
+}
