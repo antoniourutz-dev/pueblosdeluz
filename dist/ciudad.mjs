@@ -63,7 +63,7 @@ export function construir(src,bodies,dem,detalle=true){
   let minZ=0;
   if(!b.special)for(const p of b.p)minZ=Math.min(minZ,dem.height(...p)-alt);
   for(const s of b.faces){
-   if(s.photo)continue;
+   if(s.photo||s.soloFoto)continue;
    const label=b.special?'Monumento':s.wall||s.side?'Fachadas':'Cubiertas';
    let q=s.q;
    if(s.wall)q=q.map(([x,y,z])=>[x,y,z===0?minZ-.15:z]);
@@ -170,6 +170,37 @@ export function dispose(root){
  for(const m of materials){if(m.map)textures.add(m.map);if(m.bumpMap)textures.add(m.bumpMap);m.dispose()}
  textures.forEach(t=>t.dispose());root.clear()
 }
+// Mantener las fotografías originales separadas y proyectarlas mediante UV, sin hornear
+// o mezclar imágenes con licencias de procedencia distintas.
+function incluirFotografias(root,bodies,dem){
+ const fotos=[],grupos=new Map();
+ for(const b of bodies)if(b.special)for(const lado of b.faces)if(lado.lamina?.imagen?.bytes){
+  const img=lado.lamina.imagen;
+  if(!grupos.has(img)){
+   const nombre='Alzado · '+img.nombre;
+   grupos.set(img,{nombre,vertices:[],uv:[],caras:[]});
+   fotos.push(img)
+  }
+  const m=grupos.get(img),k=m.vertices.length/3,alt=dem.height(...b.anchor);
+  const {nodos,piezas}=rejillaAlzado(lado),[a,c]=lado.q;
+  const x=c[1]-a[1],y=a[0]-c[0],dist=(lado.soloFoto?.017:.009)/Math.hypot(x,y);
+  for(const {p,f} of nodos){
+   m.vertices.push(p[0]+x*dist,p[2]+alt,p[1]+y*dist);
+   m.uv.push(f[0]/960,f[1]/640)
+  }
+  for(const [a,b,c] of piezas)m.caras.push(k+a,k+c,k+b)
+ }
+ for(const [img,m] of grupos){
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(m.vertices,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(m.uv,2));
+  g.setIndex(m.caras);g.computeVertexNormals();
+  const mat=new T.MeshStandardMaterial({name:m.nombre,side:T.DoubleSide,roughness:.96});
+  const obj=new T.Mesh(g,mat);obj.name=m.nombre;
+  const {bytes,...datos}=img;obj.userData=datos;root.add(obj)
+ }
+ return fotos
+}
 export async function exportar(src,bodies,dem,foto){
  const {GLTFExporter}=await import('./vendor/three/GLTFExporter.js');
  const root=construir(src,bodies,dem,src.malla?'archivo':false);
@@ -177,9 +208,10 @@ export async function exportar(src,bodies,dem,foto){
   if(o.geometry&&!o.name.endsWith(' PNOA'))o.geometry.deleteAttribute('uv')
  });
  try{
+  const alzados=incluirFotografias(root,bodies,dem);
   const bytes=await new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:false});
   if(src.malla&&!foto)throw Error('Falta la ortofoto de la malla');
-  return foto?incrustarPNOA(bytes,foto):bytes
+  return foto?incrustarPNOA(bytes,foto,alzados):bytes
  }finally{dispose(root)}
 }
 
@@ -240,23 +272,32 @@ export function nivelesSuelo(geo,n){
 }
 
 // Añadir el JPEG original una sola vez. Evita recomprimirlo o depender del DOM al exportar.
-function incrustarPNOA(bytes,foto){
+function incrustarPNOA(bytes,foto,alzados){
  if(foto[0]!==255||foto[1]!==216)throw Error('Ortofoto inválida');
  const view=new DataView(bytes),size=view.getUint32(12,true);
  const gltf=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,size)));
  const bin=new Uint8Array(bytes,28+size,view.getUint32(20+size,true));
- const len=(bin.length+foto.length+3)&~3;
- const j=gltf.bufferViews.push({buffer:0,byteOffset:bin.length,byteLength:foto.length})-1;
- gltf.images=[{name:'Ortofoto PNOA © IGN · CC BY 4.0 scne.es',bufferView:j,mimeType:'image/jpeg'}];
- gltf.samplers=[{wrapS:33071,wrapT:33071,minFilter:9987,magFilter:9729}];gltf.textures=[{source:0,sampler:0}];
- gltf.buffers[0].byteLength=len;
- for(const mat of gltf.materials)if(['Suelo PNOA','Tejados PNOA'].includes(mat.name)){
-  mat.pbrMetallicRoughness.baseColorTexture={index:0}
+ const imagenes=[{bytes:foto,nombre:'Ortofoto PNOA © IGN · CC BY 4.0 scne.es'},...alzados];
+ let len=bin.length;
+ gltf.images=[];gltf.textures=[];
+ gltf.samplers=[{wrapS:33071,wrapT:33071,minFilter:9987,magFilter:9729}];
+ for(const [index,{bytes:data,...info}] of imagenes.entries()){
+  if(data[0]!==255||data[1]!==216)throw Error('Fotografía inválida');
+  const j=gltf.bufferViews.push({buffer:0,byteOffset:len,byteLength:data.length})-1;
+  gltf.images.push({name:info.nombre,bufferView:j,mimeType:'image/jpeg',extras:info});
+  gltf.textures.push({source:index,sampler:0});
+  len=(len+data.length+3)&~3;
+  for(const mat of gltf.materials)if(index===0?['Suelo PNOA','Tejados PNOA'].includes(mat.name):mat.name==='Alzado · '+info.nombre){
+   mat.pbrMetallicRoughness.baseColorTexture={index}
+  }
  }
+ gltf.buffers[0].byteLength=len;
  const json=new TextEncoder().encode(JSON.stringify(gltf)),nj=(json.length+3)&~3;
  const out=new Uint8Array(nj+28+len),header=new DataView(out.buffer);
  out.set(new Uint8Array(bytes,0,20));header.setUint32(8,out.length,true);
  header.setUint32(12,nj,true);out.fill(32,20,nj+20);out.set(json,20);
  header.setUint32(20+nj,len,true);header.setUint32(24+nj,0x004e4942,true);
- out.set(bin,nj+28);out.set(foto,nj+28+bin.length);return out.buffer
+ out.set(bin,nj+28);
+ for(const [i,img] of gltf.images.entries())out.set(imagenes[i].bytes,nj+28+gltf.bufferViews[img.bufferView].byteOffset);
+ return out.buffer
 }

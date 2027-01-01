@@ -2686,3 +2686,17 @@ const fichasArchivo=[
   "tipo": "documento"
  }
 ];
+
+// Nuevas referencias por lugar. Las fotos de alzado ya acompañaban las fichas de arquitectura.
+for(const [i,titulo,fecha,fondo,tipo,url,local] of [
+ [14,'Primeras hileras y patios de Entrerríos en el vuelo americano','1956–1957','SITEX · Selección de Time Builds, ETSAM','foto','https://timebuilds.org/wp-content/uploads/2021/04/1956-1957-Vuelo-americano.png'],
+ [14,'Casas para cinco tipos de familia y modificaciones posteriores','1953 · estudio publicado en 2021','Time Builds · ETSAM','plano','https://timebuilds.org/entrerrios'],
+ [14,'Ampliación de Entrerríos y obras en Brovales y Valdivia','26 de agosto de 1959','Instituto Nacional de Colonización · BOE, p. 11383','documento','https://www.boe.es/gazeta/dias/1959/08/26/pdfs/BOE-1959-204.pdf#page=23'],
+ [44,'Vegaviana desde el aire, patios de labranza y porches','Sin fecha · reproducida en 2021','Time Builds · ETSAM','foto','https://timebuilds.org/wp-content/uploads/2021/03/VEGAVIANA-FOTO-AEREA-1030x722-2-1024x718.jpg'],
+ [44,'Transformación del parcelario, viviendas originales y ampliaciones','1954 en adelante · estudio de 2021','Time Builds · ETSAM','plano','https://timebuilds.org/poblado-de-colonizacion-de-vegaviana'],
+ [44,'Programa de Vegaviana y equipo del proyecto','1954','Fernández del Amo Arquitectos · Ficha de proyecto','documento','https://www.fernandezdelamo.com/portfolio-item/vegaviana-caceres-1954/'],
+ [44,'Levantamiento documental de las seis escuelas-capilla y su entorno','9 de octubre de 2014','Junta de Extremadura · Anexo, BOE','documento','https://www.boe.es/diario_boe/txt.php?id=BOE-A-2014-13492'],
+ [44,'Los álbumes de Cáceres y la vista de Vegaviana','2017','Ministerio de Agricultura · Mediateca, p. 6','documento','https://www.mapa.gob.es/dam/mapa/contenido/ministerio/archivos--bibliotecas-y-mediateca/mediateca/documentos/presentacion_caceres-2017.pdf#page=6'],
+ [14,'Ayuntamiento de Entrerríos desde la fuente de la plaza','14 de agosto de 2010','Lorenzo Vallés · Wikimedia Commons · CC BY-SA 3.0','foto','https://commons.wikimedia.org/wiki/File:Entrerrios_-_panoramio.jpg','fachadas/entrerrios-ayuntamiento-2010.jpg'],
+ ...[['Mural de la iglesia de Vegaviana y entrada bajo el pórtico','07'],['Las dos torres y el costado de la iglesia de Vegaviana','11'],['El ayuntamiento y su torre desde el jardín','24']].map(([titulo,n])=>[44,titulo,'2 de junio de 2022','Estevoaei · Wikimedia Commons · CC BY-SA 4.0','foto','https://commons.wikimedia.org/wiki/File:Vegaviana_'+n+'.jpg','fachadas/vegaviana-'+n+'.jpg'])
+])fichasArchivo.push({i,titulo,fecha,fondo,tipo,url,local});

@@ -16,7 +16,8 @@ function textura(roof){
  tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
  return tex
 }
-import {avion,viajero} from './figuras.mjs';
+import {vehiculo} from './garaje.mjs';
+import {avion,viajero,vestirVecino} from './figuras.mjs';
 function caminante(){
  const group=new T.Group(),up=new T.Vector3(0,1,0),temp=new T.Vector3();
  group.updatePose=(a,level)=>{
@@ -74,6 +75,21 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
  }));
  scene.add(sky);scene.fog=new T.Fog('#e7dec9',flight?420:190,flight?1670:800);
  const root=construir(src,bodies,dem,true);scene.add(root);
+ const alzados=new Map();
+ for(const b of bodies)if(b.special)for(const lado of b.faces)if(lado.lamina){
+  const img=lado.lamina.imagen;
+  if(!alzados.has(img)){
+   const map=new T.Texture(img);map.flipY=false;map.colorSpace=T.SRGBColorSpace;
+   map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());map.needsUpdate=true;
+   alzados.set(img,new T.MeshBasicMaterial({map,toneMapped:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3}))
+  }
+  const geo=new T.BufferGeometry(),{nodos,piezas}=rejillaAlzado(lado),baseZ=dem.height(...b.anchor);
+  geo.setAttribute('position',new T.Float32BufferAttribute(nodos.flatMap(({p})=>[p[0],baseZ+p[2],p[1]]),3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(nodos.flatMap(({f})=>[f[0]/960,f[1]/640]),2));
+  geo.setIndex(piezas.flat());
+  const textura=new T.Mesh(geo,alzados.get(img));textura.renderOrder=lado.soloFoto?2:1;
+  scene.add(textura)
+ }
  const ground=root.getObjectByName('Terreno');
  ground.material.vertexColors=false;
  let surface=new T.CanvasTexture(base.ground());
@@ -128,7 +144,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
  }
  const leaves=arboleda(base.trees,dem);if(leaves)scene.add(leaves);
  // Copas recortadas en dos planos cruzados, con un núcleo sólido a vista de pájaro.
- if(src.malla&&leaves){
+ if((src.malla||src.historica)&&leaves){
   const treeMap=new T.CanvasTexture(encina(2,false));treeMap.colorSpace=T.SRGBColorSpace;
   const mat=new T.MeshStandardMaterial({map:treeMap,side:T.DoubleSide,roughness:.98,alphaTest:.43});
   const planes=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,base.trees.length*2);
@@ -142,6 +158,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   });
   planes.receiveShadow=true;scene.add(planes)
  }
+ const garaje=new Map(),vecinos=[];
  let figure=flight?avion():caminante(),closed=false;
  (flight?camera:scene).add(figure);
  // La escena ligera funciona durante la descarga y si el lector glTF no está disponible.
@@ -157,7 +174,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
  light.shadow.mapSize.set(size,size);
  const radius=flight?365:84;
  Object.assign(light.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.5,far:2300});light.shadow.camera.updateProjectionMatrix();
- let width,height,ratio,lastCenter=null,active=null,third=null;
+ let width,height,ratio,lastCenter=null,active=null,third=null,franja=-1;
  const detail=root.children.filter(m=>m.name.startsWith('Huecos'));
  function draw(cam,water){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
@@ -187,24 +204,56 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
    m.visible=b.center.distanceTo(camera.position)-b.radius<[86,148,220][cam.quality]
   }
   if(flight){
+   if(cam.nave){
+    if(figure.parent!==scene)scene.add(figure);
+    figure.visible=true;figure.animar(cam.rotor);
+    figure.position.set(cam.nave.x,cam.nave.h,cam.nave.y);
+    figure.rotation.set(cam.climb,-cam.nave.yaw,-cam.bank,'YXZ');
+    figure.scale.setScalar(1)
+   }else{
+   if(figure.parent!==camera)camera.add(figure);
    figure.visible=!cam.orbit;figure.animar(cam.rotor);const d=22;
    figure.position.set(0,-d*.32*Math.tan(camera.fov*Math.PI/360),-d);figure.rotation.set(.64*cam.tilt+cam.climb,0,-cam.bank);
    figure.scale.setScalar(Math.min(1,camera.aspect*.72))
+   }
   }else{
+   for(const obj of garaje.values())obj.visible=false;
+   if(cam.auto){
+    const t=cam.auto.tipo;
+    if(!garaje.has(t)){const coche=vehiculo(t);garaje.set(t,coche);scene.add(coche)}
+    const coche=garaje.get(t);coche.visible=true;
+    coche.actualizar(cam.auto,floor(cam.auto.x,cam.auto.y)+.07)
+   }
+   for(const obj of vecinos)if(obj)obj.visible=false;
+   for(const a of cam.gente||[]){
+    if(vecinos[a.id]===undefined){
+     vecinos[a.id]=null;
+     viajero().then(obj=>{
+      if(closed){obj.liberar();dispose(obj);return}
+      obj.scale.setScalar(a.escala);
+      vestirVecino(obj,a);
+      obj.visible=false;vecinos[a.id]=obj;scene.add(obj);onReady()
+     }).catch(()=>{})
+    }
+    const vecino=vecinos[a.id];
+    if(vecino){vecino.visible=true;vecino.updatePose(a,floor(a.x,a.y)+.045)}
+   }
    figure.visible=!!cam.avatar;
    if(figure.visible)figure.updatePose(cam.avatar,floor(cam.avatar.x,cam.avatar.y))
   }
   const anchor=flight?new T.Vector3(0,0,0):camera.position;
-  if(!lastCenter||lastCenter.distanceTo(anchor)>20){
-   light.position.copy(anchor).add(new T.Vector3(-640,880,-385));
+  if(!lastCenter||lastCenter.distanceTo(anchor)>20||franja!==cam.franja){
+   franja=cam.franja;
+   light.color.set(franja===2?'#ffdab2':'#fff0d3');
+   light.position.copy(anchor).add(franja===1?new T.Vector3(-240,1030,-210):franja===2?new T.Vector3(755,525,-390):new T.Vector3(-640,880,-385));
    light.target.position.copy(anchor);lastCenter=anchor.clone();renderer.shadowMap.needsUpdate=true
   }
   const shadows=cam.quality!==0;
   if(shadows!==active){renderer.shadowMap.enabled=shadows;renderer.shadowMap.needsUpdate=true;active=shadows}
-  renderer.shadowMap.autoUpdate=figure.visible&&!flight&&cam.quality===2;
+  renderer.shadowMap.autoUpdate=(figure.visible||!!cam.auto)&&!flight&&cam.quality===2;
   renderer.render(scene,camera)
  }
- return {draw,close(){closed=true;figure.liberar?.();figure.traverse(o=>o.skeleton?.dispose());
+ return {draw,close(){closed=true;for(const o of vecinos)if(o){o.liberar();o.traverse(b=>b.skeleton?.dispose())}figure.liberar?.();figure.traverse(o=>o.skeleton?.dispose());
  if(suelo)suelo.geometry.setIndex(indices[2]);
  light.shadow.dispose();dispose(scene);tiles.dispose();plaster.dispose();renderer.dispose();renderer.forceContextLoss()}}
 }

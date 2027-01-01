@@ -4,7 +4,7 @@ const tiposFondo={foto:'Fotografía',serie:'Serie',plano:'Plano',documento:'Docu
 const nombreLugar=i=>lugares[i]?.name||'Colección regional';
 const fichaLugar=i=>i<0?'archivo':i<63?'pueblo/'+i:'obra/'+red.indexOf(lugares[i]);
 function descargaModelo(i){
- return `<button type="button" class="btn outline descarga3d" data-glb="${i}" title="${[14,44].includes(i)?'Malla con ortofoto incrustada en suelo y tejados.':'Modelo volumétrico actual con relieve.'} Formato GLB en metros.">${ic('cube')} Descargar 3D · GLB</button>`
+ return `<button type="button" class="btn outline descarga3d" data-glb="${i}" title="${[14,44].includes(i)?'Malla con ortofoto en suelo y tejados y fotografías de fachadas con créditos.':'Modelo volumétrico actual con relieve.'} Formato GLB en metros.">${ic('cube')} Descargar 3D · GLB</button>`
 }
 async function generarGLB(button){
  const i=+button.dataset.glb;
@@ -14,7 +14,8 @@ async function generarGLB(button){
   const [src,lib]=await Promise.all([abrirEntorno(i),import('./ciudad.mjs')]);
   let foto;
   if([14,44].includes(i)){
-   const [r]=await Promise.all([fetch('img/pnoa'+i+'.jpg'),abrirMalla(src)]);
+   const [r,laminas]=await Promise.all([fetch('img/pnoa'+i+'.jpg'),alzadosGLB(i),abrirMalla(src)]);
+   src.laminas=laminas;
    if(!r.ok||!src.malla)throw Error('Datos insuficientes para la descarga');
    foto=new Uint8Array(await r.arrayBuffer())
   }
@@ -56,11 +57,11 @@ function fondosLugar(i){
 }
 function portada3D(){
  const escalas=[[14,'La nave circular de ladrillo de Alejandro de la Sota.'],[44,'La plaza y las dos torres de Fernández del Amo.'],[63,'El muro que cruza la garganta del Guadiana.']];
- return `<section class="features miradores">${tag('Visita en 3D · Territorio actual')}<div class="sectionhead"><h2>De la calle al aire</h2>${btn('regantes','Vivir del agua','book','bare')}</div>
+ return `<section class="features miradores">${tag('Visita en 3D · El territorio en el tiempo')}<div class="sectionhead"><h2>De la calle al aire</h2>${btn('regantes','Vivir del agua','book','bare')}</div>
  <div class="albumgrid">${escalas.map(([i,desc])=>`<article>
  <a href="#visita/${i}"><img loading="lazy" decoding="async" src="img/pnoa${i}.jpg" alt=""><h3>${nombreLugar(i)}</h3></a><p>${desc}</p>
- <div class="actions">${btn('visita/'+i,'A pie','people','solid')}${btn('vuelo/'+i,'Avioneta','cube')}${verNube(i)}${btn('terreno/'+i,'Par estéreo','layers','bare')}</div></article>`).join('')}</div>
- <small>Ortofotos del PNOA © IGN · CC BY 4.0 scne.es. Las fachadas y alturas son interpretaciones.</small></section>`
+ <div class="actions">${btn('visita/'+i,'A pie','people','solid')}${i===63?'':btn('visita/'+i+(i===14?'/camioneta':'/tractor'),i===14?'Camioneta':'Tractor')+btn('visita/'+i+'/nucleo',i===14?'1956–57':'1959')}${btn('vuelo/'+i,'Avioneta','cube')}${verNube(i)}${btn('terreno/'+i,'Par estéreo','layers','bare')}</div></article>`).join('')}</div>
+ <small>Ortofotos del PNOA © IGN · CC BY 4.0 scne.es. Los años cincuenta se muestran como recreaciones parciales. Las escenas actuales combinan mediciones, fotografías y geometría interpretada.</small></section>`
 }
 function portadaArchivo(){
  return `<section class="features">${tag('Álbumes del Instituto Nacional de Colonización')}<div class="sectionhead"><h2>Antes de que crecieran los árboles</h2>${btn('fototeca','Explorar la fototeca','pic','bare')}</div><div class="albumgrid">${[18,68,94].map(botonImagen).join('')}</div></section>`

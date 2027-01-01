@@ -34,8 +34,10 @@ for(const d of materiales)assert(d.credito&&d.titulo&&pueblos[d.pueblo]&&d.ruta&
 for(const k of Object.keys(modelos))assert(run('estudio(modelos['+k+'][0]).polys.length')>0);
 const checks=['home()','historia()','agua()','colonos()','familias()','catalog()','archivo()','sourcesPage()','infraestructura()','rutasPage()'];
 const {historiasLocales,fichasArchivo}=run('({historiasLocales,fichasArchivo})');
-assert(historiasLocales.length>=121&&fichasArchivo.length>=165);
+assert(historiasLocales.length>=121&&fichasArchivo.length>=177);
 for(const h of historiasLocales)assert(lugares[h.i]&&h.titulo&&h.texto&&h.fuente&&/^https?:/.test(h.url));
+console.log('Fototeca ·',fichasArchivo.length,'fichas');
+assert(fichasArchivo.filter(f=>f.local||f.imagen).length>=107);
 for(const f of fichasArchivo){
  assert(f.fecha&&f.titulo&&f.fondo&&/^https?:/.test(f.url),f.titulo);
  if(f.local)assert(existsSync(join(root,f.local)),f.local);
@@ -66,7 +68,7 @@ red.forEach((d,i)=>checks.push('obra('+i+')','obraCard(red['+i+'])'));
 const counts={pueblo:pueblos.length,'3d':pueblos.length,visita:lugares.length,vuelo:lugares.length,vuelos:lugares.length,atlas:lugares.length,obra:red.length};
 const {cronica,archivoCronica,idx}=run('({cronica,archivoCronica,idx})');
 counts.cronica=cronica.length;
-assert.equal(new Set(cronica.map(c=>c.titulo)).size,18);
+assert.equal(new Set(cronica.map(c=>c.titulo)).size,23);
 for(const [k,c] of cronica.entries()){
  assert(c.fuentes.length&&c.fuentes.every(f=>archivoCronica[f]&&/^https:/.test(archivoCronica[f][1])));
  assert(fichasArchivo[c.lamina].local&&lugares[c.lugar]);
@@ -227,3 +229,70 @@ for(const hz of [15,30,60,120]){
  }
 }
 console.log('Mandos, colisiones y vuelo verificados con pasos de simulación de 15, 30, 60 y 120 Hz.');
+
+// Invariantes de movilidad, emplazamiento, fachadas e interpolación por época.
+const {aparcar,escenaEpoca,contextoVisita,cabeCoche,conducir,perfilesCoche,camaraAerea,habitantes,rejillaAlzado,seguirCoche}=run('({aparcar,escenaEpoca,contextoVisita,cabeCoche,conducir,perfilesCoche,camaraAerea,habitantes,rejillaAlzado,seguirCoche})');
+let aparcamientos=0;
+for(let i=0;i<63;i++){
+ const bytes=k=>gunzipSync(readFileSync(join(root,k,i+'.bin')));
+ const src=leerEntorno(JSON.parse(bytes('modelos')));
+ if(paseos[i]){
+  const raw=bytes('mallas');
+  src.malla=leerMalla(src,raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));
+  src.laminas=[{},{},{},{}];
+  const muros=hitos(src,meshTown(src)).flatMap(b=>b.faces.filter(s=>s.lamina));
+  assert.equal(muros.length,i===14?4:5);
+  for(const muro of muros){
+   const {piezas,nodos}=rejillaAlzado(muro);assert.equal(piezas.length,50);
+   assert(nodos.every(({p,f})=>p.every(Number.isFinite)&&f[0]>=0&&f[0]<=960&&f[1]>=0&&f[1]<=640))
+  }
+  for(const n of [0,1]){
+   const periodo=escenaEpoca(src,n);
+   assert(!periodo.detail&&!periodo.laminas&&!periodo.malla&&!periodo.water.length);
+   assert(periodo.polys.length<src.polys.length);
+   if(n)assert(periodo.polys.length>50&&periodo.roads.length>2);
+   else assert(!periodo.polys.length&&!periodo.roads.length);
+   assert(periodo.bosque.length>30);
+   const con=run('contextoVisita('+i+',false,"#visita/'+i+'/'+(n?'nucleo':'finca')+'/tractor")');
+   assert.equal(con.epoca,n);assert.equal(con.vehiculo,n?'tractor':'')
+  }
+ }
+ const cuerpos=hitos(src,meshTown(src)).filter(b=>b.collide!==false);
+ const blocked=(x,y)=>cuerpos.some(b=>Math.abs(x-b.x)<b.r&&Math.abs(y-b.y)<b.r&&inShape(b.p,x,y))||!!src.malla?.trees.some(b=>(b.x-x)**2+(b.y-y)**2<.48**2);
+ const punto=paseos[i]?trazarPaseo(i,1).pose(i===14?6:15):run('nearWay')(src.roads,0,0,true);
+ const salida=aparcar(src,punto.x,punto.y,blocked,punto.yaw);
+ assert(salida&&cabeCoche(salida,blocked),src.name);
+ for(const tipo of Object.keys(perfilesCoche)){
+  const m=nuevaInercia(),cam={...salida};
+  for(let f=0;f<18;f++)conducir(cam,m,.06,1,0,false,perfilesCoche[tipo][1],blocked);
+  const view=seguirCoche(cam,m,tipo,blocked,terrenoIGN(src).height,.02,false);
+  assert(Number.isFinite(view.z+view.yaw));
+  assert(Math.hypot(cam.x-salida.x,cam.y-salida.y)>.05,src.name+' '+tipo);
+  aparcamientos++
+ }
+ if(paseos[i]){
+  for(let hora=0;hora<3;hora++)for(let t=0;t<=100;t+=2){
+   const lista=habitantes(i,hora,t,blocked);
+   assert.equal(lista.length,8);
+   assert(lista.every(p=>Number.isFinite(p.yaw+p.phase)&&!blocked(p.x,p.y)),src.name+' peatones '+hora+' '+t)
+  }
+  assert.equal(habitantes(i,3,0,blocked).length,0)
+ }
+}
+for(const hz of [15,30,60,120]){
+ const cam=base(),m=nuevaInercia(),libre=()=>false;
+ for(let f=0;f<3*hz;f++)conducir(cam,m,1/hz,1,0,false,8,(_,y)=>y< -7);
+ assert(m.choque&&m.coche===0&&cam.y> -4.89);
+ for(let f=0;f<hz;f++)conducir(cam,m,1/hz,-1,.6,false,8,libre);
+ assert(m.coche<0&&cam.yaw<0);
+ for(let f=0;f<hz;f++)conducir(cam,m,1/hz,0,0,true,8,libre);
+ assert.equal(m.coche,0);
+ const aire={...base(),tilt:.5},vuelo=nuevaInercia();
+ for(let f=0;f<3*hz;f++){
+  actualizarVuelo(vuelo,aire,1/hz,33,1,.45,true);
+  const v=camaraAerea(aire,vuelo,1/hz,(x,y)=>Math.sin(x*.45)*2,false);
+  assert(v.yaw<=aire.yaw&&Math.abs(v.yaw-aire.yaw)<.15);
+  assert(Math.hypot(v.x-aire.x,v.y-aire.y)>15&&v.nave.h<v.z+2)
+ }
+}
+console.log(aparcamientos+' salidas con vehículo · 9 proyecciones · 4 escenas históricas · 3 franjas horarias.');

@@ -1,5 +1,27 @@
 # Pueblos de Luz · Realismo y fluidez
 
+## Novena versión · 1 de enero de 2027
+
+### Imágenes, geometría y procedencia
+
+En Entrerríos se ajustó el consistorio a la fotografía de Lorenzo Vallés de 2010 (CC BY-SA 3.0). En Vegaviana se usaron tres vistas de Estevoaei de 2022 (CC BY-SA 4.0) para el ayuntamiento y la iglesia. Las nueve zonas de proyección se definieron a mano en `parcelas.js`. Las partes ocultas y las restantes fachadas conservan geometría y materiales interpretados. `alzados.js` reúne las imágenes y sus fichas. La visita actual y las descargas GLB usan los mismos puntos de control. Cada proyección conserva la licencia de su fotografía.
+
+Para reproducir la exportación, ejecutar `mkdir -p glb && node scripts/modelos.mjs glb --plazas` desde la raíz. Los dos archivos de la prueba ocuparon 21.666.316 y 22.811.388 bytes respectivamente. El validador de Khronos devolvió cero errores y cero avisos para ambos. Las descargas reproducen la maqueta contemporánea, sin tráfico, peatones ni escenas de época.
+
+### Épocas y habitantes
+
+`vida.js` delimita los primeros grupos de viviendas a partir de cartografía e imágenes históricas y usa las huellas modernas como aproximación. Se mantienen las cotas actuales y se retiran la ortofoto, las cubiertas medidas recientemente y las redes modernas. Una casa ausente en la recreación no demuestra que se construyera después. El comparador de ortofotos sigue disponible como fuente independiente.
+
+Ocho personajes por pueblo piloto siguen los cinco recorridos locales, con paradas y cambios de sentido. La hora elegida modifica la marcha y la duración de las pausas. Los horarios son ilustrativos. Se limita la cantidad de figuras visibles según distancia, obstáculos y capacidad de renderizado. En la vista ligera se reutiliza el fondo con la cámara quieta.
+
+### Desplazamiento y pruebas
+
+`paso.mjs` ajusta muslos y pantorrillas por cinemática inversa y calcula el contacto de talón, planta y punta con la distancia recorrida. Se combina con la animación del torso. `movimiento.js` separa el rumbo y la posición del avión del seguimiento de cámara. El giro responde al alabeo. Los cambios de dirección y la altura del terreno se suavizan. Los tres vehículos de `garaje.mjs` tienen perfiles propios de aceleración, frenada y giro. El tractor toma como referencia la imagen 85 del álbum. Su color, la mecánica y el puesto de conducción son aproximados.
+
+- `node scripts/figuras.mjs` comprueba 363 poses, la estabilidad del pie en pleno apoyo en una marcha recta, 27 vistas de vehículos y 36 fotogramas de las figuras.
+- `node scripts/check.mjs` comprueba 189 salidas en vehículo, 7.786 posiciones en los recorridos, las escenas históricas, las proyecciones y la respuesta a los mandos. Los ensayos a 15, 30, 60 y 120 Hz evalúan la simulación.
+- Los últimos valores puntuales del indicador en la vista ligera de Chrome remoto fueron 10 fps en el tractor y 11 fps al girar en avión sobre Vegaviana. En una prueba anterior se observó 1 fps. Las capturas con tres anchos de pantalla comprueban la disposición de controles. Queda por medir el rendimiento sostenido de WebGL 2 en GPU y móviles físicos.
+
 ## Octava versión · 1 de enero de 2027
 
 ### Personaje, cámara y avión

@@ -78,7 +78,7 @@ function terrenoIGN(src){
 }
 const pilotos={
  14:{plaza:[-81,-96,-.975],nombre:'Nuestra Señora de Begoña',texto:'La nave circular de ladrillo, la cubierta de teja y el pequeño campanario identifican la iglesia de Alejandro de la Sota. La posición se ha ajustado a la ortofoto. Los huecos y las alturas son aproximaciones.',ref:'Ayuntamiento de Entrerríos · Guía de arquitectura',url:'https://www.ayuntamientoentrerrios.es/wp-content/uploads/2023/06/folleto-arquitectura.pdf#page=13',pie:[-44,-75,1.865],aire:[-75,108,102,.46,.54]},
- 44:{plaza:[4,21,-1.11],nombre:'Nuestra Señora de Fátima',texto:'Dos torres de pizarra encalada flanquean el porche de la iglesia. Una columna divide el acceso bajo el mural cerámico de Antonio Valdivieso. Su posición se indica mediante un panel sin la escena figurativa.',ref:'Junta de Extremadura · Descripción del conjunto',url:'https://doe.juntaex.es/pdfs/doe/2009/1290o/09061971.pdf',pie:[-4,-4,2.994],aire:[92,-132,105,-2.70,.47]},
+ 44:{plaza:[4,21,-1.11],nombre:'Nuestra Señora de Fátima',texto:'Dos torres de pizarra encalada flanquean el porche de la iglesia. Una columna divide el acceso bajo el mural cerámico de Antonio Valdivieso. En la escena actual, el mural y los campanarios se reconocen en las fotografías de Estevoaei.',ref:'Junta de Extremadura · Descripción del conjunto',url:'https://doe.juntaex.es/pdfs/doe/2009/1290o/09061971.pdf',pie:[-4,-4,2.994],aire:[92,-132,105,-2.70,.47]},
  63:{nombre:'El Portillo de Cíjara',texto:'El eje de la presa sigue la garganta. La coronación mide 295 m de largo y 9,5 m de ancho. Siete compuertas dominan la caída hacia el Guadiana. A ambos lados se distinguen las centrales. Las naves, la pasarela y el perfil de los vertederos son interpretaciones. La cota del embalse procede del modelo del terreno y no representa el nivel de agua de hoy.',ref:'CHG · Fotografía del aliviadero',url:'https://www.chguadiana.es/sites/default/files/2018-03/Cijara.jpg',pie:[-60,-30.2,2.075],aire:[-68,331,157,.20,.355]}
 };
 // Cuerpos singulares interpretados a partir de las fuentes enlazadas y las ortofotos.
@@ -107,6 +107,11 @@ function hitos(src,buildings){
  }
  const rect=(x,y,w,d)=>[[x-w/2,y-d/2],[x+w/2,y-d/2],[x+w/2,y+d/2],[x-w/2,y+d/2]].map(a=>pos(...a));
  const box=(x,y,w,d,z,h,c,r=c)=>volume(rect(x,y,w,d),z,z+h,c,r);
+ // Las cuatro marcas se toman sobre el original de 960 × 640, empezando arriba a la izquierda.
+ function foto(j,archivo,marcas){
+  const imagen=src.laminas?.[archivo];
+  if(imagen)result.at(-1).faces[j].lamina={imagen,uv:[marcas[2],marcas[3],marcas[0],marcas[1]]}
+ }
  function gable(x,y,w,d,z,h){
   for(const s of [-1,1]){
    const p=rect(x+s*w/4,y,w/2,d),q=rect(x+s*.005,y,.01,d);
@@ -175,8 +180,11 @@ function hitos(src,buildings){
   for(const side of [-1,1]){
    box(side*6.8,-6.8,4.95,8.8,-.4,3.58,white);
    box(side*6.94,-5.45,4.7,10.9,3.18,4.33,white,tile);
+   foto(2,0,side===-1?[[457,241],[519,238],[519,311],[457,318]]:[[675,236],[741,240],[741,315],[675,313]]);
+   if(!src.laminas?.[0]){
    windowAt(side*6.76,.04,1.12,4.48,1.27,'#f3dbb7');
    for(let j=0;j<8;j++)box(side*6.76,.245,1.12,.06,4.54+j*.15,.105,'#b49a7b');
+   }
    box(side*6.93,.035,4.74,.34,7.44,.14,tile);
    for(let j of [1.32,2.52])windowAt(side*(5.1+j),-2.37,.68,1.16,.83,white);
    for(let j of [3.38,4.53]){
@@ -185,12 +193,13 @@ function hitos(src,buildings){
    }
   }
   box(0,-5.4,9.52,10.8,3.19,7.58,white);
+  foto(2,0,[[521,193],[672,186],[673,311],[520,311]]);
   box(0,-.04,9.56,.23,10.71,.15,white);
   for(let k=-2;k<=2;k++){
    box(k*4.5,-.29,.6,.6,-.48,3.78,ochre);
    if(k<2)arch(k*4.5+2.25,.04,4.5,2.76,.37,white)
   }
-  for(let j=-1;j<=1;j++){
+  if(!src.laminas?.[0])for(let j=-1;j<=1;j++){
    windowAt(2.94*j,.05,1.07,3.64,2.24);
    windowAt(2.94*j,.05,.79,8.03,1.16,white)
   }
@@ -198,7 +207,7 @@ function hitos(src,buildings){
   for(let j=-20;j<=20;j++)box(j*.23,1.12,.025,.025,3.43,.96,iron);
   for(const h of [3.55,4.27])box(0,1.12,9.46,.04,h,.038,iron);
   for(const s of [-1,1])box(s*4.68,.56,.05,1.15,4.39,.06,iron);
-  box(0,-1.2,1.37,2.4,10.75,2.53,white);clock(0,.05,12.38,.43);
+  box(0,-1.2,1.37,2.4,10.75,2.53,white);foto(2,0,[[589,153],[607,152],[608,187],[588,187]]);if(!src.laminas?.[0])clock(0,.05,12.38,.43);
   box(0,.04,.48,.12,11.05,.51,dark);
   volume(rect(0,-1.2,1.66,2.7),13.28,16.29,iron,iron,rect(0,-1.2,.08,.08));
   box(0,-1.2,.055,.055,16.29,1,iron);
@@ -210,12 +219,22 @@ function hitos(src,buildings){
   for(let sign of [-1,1]){
    let x=sign*5.36;
    box(x,1,4.5,4.4,-.55,16.9,white);
+   if(sign===1)foto(0,2,[[111,163],[201,108],[177,577],[102,573]]);
+   else{
+    // El árbol tapa la mitad inferior. Se toma únicamente la franja visible de la torre.
+    const frente=result.at(-1).faces[0];
+    const tercio=frente.q.map(p=>[...p]);
+    tercio[0][2]=tercio[1][2]=10.9;tercio[2][2]=17.45;tercio[3][2]=16.43;
+    if(src.laminas?.[2])result.at(-1).faces.push({...frente,q:tercio,lamina:{imagen:src.laminas[2],uv:[[557,232],[424,224],[422,61],[558,77]]},soloFoto:true})
+   }
+   if(!src.laminas?.[2]){
    box(x+sign*.94,-1.24,.87,.14,13.87,1.73,dark);
    box(x+sign*.94,-1.35,.96,.29,13.8,.075,stone);
    box(x+sign*.94,-1.34,.83,.08,14.87,.09,iron);
    column(x+sign*.94,-1.37,.055,14.49,.4,iron);
    column(x+sign*.94,-1.37,.28,14.04,.45,brass);
    column(x+sign*.94,-1.37,.32,14.03,.075,brass);
+   }
    for(let j of [-.04,1.98])box(x+sign*2.28,j,.18,1.1,13.79,.08,stone);
    for(let j of [-1,1]){
     box(x-sign*1.49+j*.48,-.89,.038,.038,17.32,.56,iron);
@@ -231,8 +250,9 @@ function hitos(src,buildings){
     box(sign*6.5,j+1.9,.13,1.31,5.45,4.77,'#495d60')
    }
   }
-  box(-5.65,-1.28,.88,.18,4.05,1.8,dark);box(-5.65,-1.53,1.38,.77,4,.14,stone);
+  if(!src.laminas?.[2]){box(5.65,-1.28,.88,.18,4.05,1.8,dark);box(5.65,-1.53,1.38,.77,4,.14,stone)}
   box(0,2.06,6.4,3.38,3.15,9.27,white);box(0,.28,4.95,.22,3.78,6.83,'#90563f');
+  foto(0,1,[[416,277],[556,265],[553,462],[407,460]]);
   box(0,3.61,4.74,.31,0,3.1,dark);column(0,.32,.245,-.28,3.51,'#9b795a');
   box(0,-.38,6.46,1.88,11.94,.39,white);
   box(0,-1.31,6.56,.19,12.31,.14,'#5e4d44');
@@ -244,19 +264,19 @@ function hitos(src,buildings){
   // Ayuntamiento en el flanco oeste. Seis balconeras y un séptimo vano en la torre.
   start(-24.4,6.8,-1.088);
   box(0,-5.9,25.9,6.7,-.65,4.08,white);
-  box(-1.88,-4.55,22.28,9.1,3.2,4.65,white);gable(-1.88,-4.5,22.57,9.43,7.8,1.1);
-  box(11.15,-3.04,3.79,6.04,3.2,8.74,white);
+  box(-1.88,-4.55,22.28,9.1,3.2,4.65,white);foto(2,3,[[204,388],[379,380],[379,423],[204,419]]);gable(-1.88,-4.5,22.57,9.43,7.8,1.1);
+  box(11.15,-3.04,3.79,6.04,3.2,8.74,white);foto(2,3,[[382,336],[421,334],[416,423],[380,423]]);
   box(0,-.09,26.55,.59,3.11,.25,stone);
   for(let j=0;j<7;j++){
    let x=-11.13+j*3.71;
-   windowAt(x,.08,.85,3.58,2.52,'#dacdb6');
+   if(!src.laminas?.[3])windowAt(x,.08,.85,3.58,2.52,'#dacdb6');
    box(x,.34,1.13,.05,4.53,.05,dark);
    box(x,.15,1.17,.49,3.48,.085,stone);
    for(let k=-4;k<=4;k++)box(x+k*.13,.34,.026,.03,3.56,.97,iron);
    windowAt(x,-2.46,1.28,.18,2.45,white)
   }
   for(let j=0;j<=7;j++)column(-12.99+j*3.71,-.27,.16,-.49,3.71,stone);
-  clock(11.15,.06,10.19,.7);volume(rect(11.15,-1.86,2.3,2.3),11.94,15.15,dark,iron,rect(11.15,-1.86,.08,.08));
+  if(!src.laminas?.[3])clock(11.15,.06,10.19,.7);volume(rect(11.15,-1.86,2.3,2.3),11.94,15.15,dark,iron,rect(11.15,-1.86,.08,.08));
   box(11.15,-1.86,.048,.048,15.15,1.69,iron)
  }else{
   // Referencia vertical 429,50 m. El centro de la coronación es el origen local.

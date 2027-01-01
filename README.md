@@ -2,9 +2,17 @@
 
 Atlas histórico independiente de los pueblos de colonización de Extremadura. Sigue las obras del Plan Badajoz y otros programas de regadío en Badajoz y Cáceres a través de la historia de sus habitantes, los documentos y el territorio.
 
+## Recorrer el pueblo en el tiempo
+
+Prueba la [camioneta en Entrerríos](dist/index.html#visita/14/camioneta), el [tractor en Vegaviana](dist/index.html#visita/44/tractor) o el [turismo](dist/index.html#visita/44/turismo). Los tres vehículos se pueden conducir en el entorno local de los 63 pueblos. Usa W para acelerar, S para frenar y dar marcha atrás, A y D para girar y la barra espaciadora para detenerte. También funcionan las flechas y el mando táctil. **Vista del conductor** cambia la cámara. En una pantalla estrecha, elige el vehículo en la lista junto al nombre del pueblo.
+
+La [finca de Entrerríos antes de 1952](dist/index.html#visita/14/finca), las [primeras hileras en 1956–57](dist/index.html#vuelo/14/nucleo) y la [plaza actual](dist/index.html#visita/14) son tres escenas distintas. En Vegaviana puedes pasar de [la dehesa anterior a 1954](dist/index.html#visita/44/finca) al [núcleo de 1959](dist/index.html#visita/44/nucleo) y al [pueblo actual](dist/index.html#visita/44). Cada escena explica qué datos se conservan. Solo estos dos pilotos tienen reconstrucción por épocas y vecinos. Cambia la franja del día en **Vida en la calle** mientras paseas o conduces. En las escenas anteriores a la construcción se puede caminar y volar.
+
+El [cine de los planos](dist/index.html#cronica/18), los [patios que alojaron coches](dist/index.html#cronica/19), el [presupuesto de ampliación](dist/index.html#cronica/20), el [tractor de la cooperativa](dist/index.html#cronica/21) y las [escuelas entre las parcelas](dist/index.html#cronica/22) enlazan la crónica con la visita. Las rutas de los personajes y los modelos de vehículos son recreaciones.
+
 ## La vida detrás del Plan
 
-La [crónica ilustrada](dist/index.html#cronica) recorre los años 1902 a 2026 en 18 capítulos con 29 referencias. Se puede buscar un nombre, una fecha o un lugar y filtrar por tema. Cada capítulo incluye una imagen del atlas con su contexto, una explicación de lo que permite afirmar la documentación y un enlace al lugar para recorrerlo en 3D.
+La [crónica ilustrada](dist/index.html#cronica) recorre los años 1902 a 2026 en 23 capítulos con 36 referencias. Se puede buscar un nombre, una fecha o un lugar y filtrar por tema. Cada capítulo incluye una imagen del atlas con su contexto, una explicación de lo que permite afirmar la documentación y un enlace al lugar para recorrerlo en 3D.
 
 Entre las historias están [el trabajo forzado en el canal de Montijo](dist/index.html#cronica/1), [el horno de Valdelacalzada](dist/index.html#cronica/4), [las fiestas de Vegaviana](dist/index.html#cronica/8) y [el regadío de Orellana](dist/index.html#cronica/17). La crónica distingue los antecedentes del Plan Badajoz, la colonización en otros regadíos extremeños y las actuaciones posteriores.
 
@@ -32,9 +40,9 @@ La visita arranca en tercera persona. **Ver de lado**, **Ver de frente** y **Seg
 
 Los dos botones de cámara conservan la posición al cambiar de perspectiva. Los recorridos a pie y los vuelos sobre el presente de [Entrerríos](dist/index.html#visita/14), [Vegaviana](dist/index.html#visita/44) y [Cíjara](dist/index.html#vuelo/63) cuentan con geometría específica y una ortofoto local del PNOA de 425 m de lado. El comparador histórico oculta los edificios y las obras actuales.
 
-Hay 111 entornos descargables, uno para cada pueblo y 48 para las referencias geográficas de las obras. Algunos comparten coordenadas. El terreno del entorno puede estar disponible aunque falte la reconstrucción individual de una obra. El botón **Descargar 3D · GLB** genera en el navegador una maqueta a escala en metros con terreno, edificación y trazados, sin personaje. Los GLB de Entrerríos y Vegaviana incorporan la ortofoto central en el terreno y las cubiertas reconstruidas. Los 30.553 volúmenes cartográficos de los pueblos pueden incluir varias partes del mismo inmueble. Las fachadas, cubiertas, alturas y árboles son aproximaciones. El visor distingue los lugares de referencia del inventario de obras de los modelos propios.
+Hay 111 entornos descargables, uno para cada pueblo y 48 para las referencias geográficas de las obras. Algunos comparten coordenadas. El terreno del entorno puede estar disponible aunque falte la reconstrucción individual de una obra. El botón **Descargar 3D · GLB** genera en el navegador una maqueta a escala en metros con terreno, edificación y trazados, sin personaje. Los GLB de Entrerríos y Vegaviana incorporan la ortofoto central en el terreno, las cubiertas reconstruidas y las proyecciones de fachada con sus créditos. Los 30.553 volúmenes cartográficos de los pueblos pueden incluir varias partes del mismo inmueble. Las fachadas, cubiertas, alturas y árboles son aproximaciones. El visor distingue los lugares de referencia del inventario de obras de los modelos propios.
 
-La fototeca contiene 165 fichas, 103 con imagen en el visor. Las imágenes de referencia contemporáneas de las dos plazas se presentan aparte, con autor y licencia. La ficha de cada lugar distingue documentos locales y referencias a una zona o serie. Además de los nueve relatos del comparador, los 187 relatos del catálogo reúnen 119 historias de pueblos, dos de Cíjara, diez sobre las dos plazas y 56 sobre la gestión y la construcción de 49 obras. El catálogo permanece abierto.
+La fototeca contiene 177 fichas, 107 con imagen en el visor. Las imágenes de referencia contemporáneas de las dos plazas se incluyen con autor y licencia. La ficha de cada lugar distingue documentos locales y referencias a una zona o serie. Además de los nueve relatos del comparador, los 187 relatos del catálogo reúnen 119 historias de pueblos, dos de Cíjara, diez sobre las dos plazas y 56 sobre la gestión y la construcción de 49 obras. El catálogo permanece abierto.
 
 ## Fotogrametría, fachadas e historia del agua
 

@@ -1,3 +1,5 @@
+import {ajustarMarcha} from './paso.mjs';
+import {vehiculo} from './garaje.mjs';
 import * as T from './vendor/three/three.module.min.js';
 import {GLTFLoader} from './vendor/three/GLTFLoader.js';
 
@@ -82,17 +84,34 @@ export function avion(){
  return group
 }
 
+// Los últimos 18 anillos de 56 vértices del modelo local forman el sombrero.
+// Se varía el vestuario sin alterar el tono de piel.
+export function vestirVecino(obj,a){
+ obj.traverse(o=>{
+  if(!o.isSkinnedMesh)return;
+  const g=o.geometry,{position,color}=g.attributes;
+  if(a.sinSombrero)g.setDrawRange(0,g.index.count-17*56*6);
+  for(let k=0;k<position.count;k++){
+   const h=position.getY(k);
+   if(h>.956&&h<1.53&&color.getX(k)<color.getY(k)){
+    color.setXYZ(k,Math.min(1,color.getX(k)*a.tinte[0]),Math.min(1,color.getY(k)*a.tinte[1]),Math.min(1,color.getZ(k)*a.tinte[2]))
+   }
+  }
+  color.needsUpdate=true;o.castShadow=false
+ })
+}
 export async function viajero(){
  const gltf=await new GLTFLoader().loadAsync(new URL('./actor/caminante.glb',import.meta.url).href);
  const model=gltf.scene,mixer=new T.AnimationMixer(model);
  model.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});
+ const animar=ajustarMarcha(model);
  const walk=mixer.clipAction(gltf.animations.find(c=>c.name==='Caminar')).play();
  const idle=mixer.clipAction(gltf.animations.find(c=>c.name==='Reposo')).play();
  model.updatePose=(a,floor)=>{
-  const t=a.phase/(2*Math.PI);
+  const t=a.phase/(2*Math.PI)+.4375;
   walk.time=(t-Math.floor(t))*walk.getClip().duration;
   walk.weight=a.stride;idle.weight=1-a.stride;idle.time=(a.tiempo||0)%idle.getClip().duration;
-  mixer.update(0);model.position.set(a.x,floor+.008,a.y);
+  mixer.update(0);animar(a);model.position.set(a.x,floor+.003,a.y);
   model.rotation.set(0,Math.PI-a.yaw,a.lean||0,'YXZ')
  };
  model.liberar=()=>{mixer.stopAllAction();mixer.uncacheRoot(model)};
@@ -103,9 +122,10 @@ export async function viajero(){
 // El búfer abarca sólo la figura. Posiciones, normales y colores se reutilizan.
 const lut=new Uint8ClampedArray(1025);
 for(let i=0;i<lut.length;i++)lut[i]=255*Math.pow(i/1024,1/2.2);
-function raster(g,screen,zbuf,pix,w,h){
+function raster(g,screen,zbuf,pix,w,h,sinSombrero){
  const index=g.index.array;
- for(let j=0;j<index.length;j+=3){
+ const total=index.length-(sinSombrero?17*56*6:0);
+ for(let j=0;j<total;j+=3){
   const a=index[j]*6,b=index[j+1]*6,c=index[j+2]*6;
   const x=screen[a],y=screen[a+1],x1=screen[b],y1=screen[b+1],x2=screen[c],y2=screen[c+1];
   const bx=x1-x,by=y1-y,cx=x2-x,cy=y2-y,det=bx*cy-cx*by;
@@ -138,7 +158,7 @@ function vertices(mesh){
   col[3*i]=color?color.getX(i):c.r;col[3*i+1]=color?color.getY(i):c.g;col[3*i+2]=color?color.getZ(i):c.b
  }
  const factor=ws instanceof Uint8Array?1/255:1;
- return (ox,oy,focus,base,tilt,yaw,zbuf,pix,w,h)=>{
+ return (ox,oy,focus,base,tilt,yaw,zbuf,pix,w,h,tinte,sinSombrero)=>{
   const st=Math.sin(tilt),ct=Math.cos(tilt),cs=Math.cos(yaw),sn=Math.sin(yaw);
   const lx=-.55*cs-.33*sn,lz=-.55*sn+.33*cs;
   if(js)mesh.skeleton.update();else m.set(mesh.matrixWorld.elements);
@@ -161,25 +181,37 @@ function vertices(mesh){
    let light=nx*lx+ny*.77+nz*lz;
    if(!js&&nz<0)light=-light;
    const lum=(js?.61:.72)+.87*Math.max(0,light)+.12*ny;
-   for(let j=0;j<3;j++)s[k+3+j]=lut[Math.max(0,Math.min(1024,Math.round(col[i+j]*lum*1024)))]
+   const camisa=tinte&&y>.956&&y<1.53&&col[i]<col[i+1];
+   for(let j=0;j<3;j++)s[k+3+j]=lut[Math.max(0,Math.min(1024,Math.round(col[i+j]*lum*(camisa?tinte[j]:1)*1024)))]
   }
-  raster(g,s,zbuf,pix,w,h)
+  raster(g,s,zbuf,pix,w,h,sinSombrero)
  }
 }
-export async function figuraLigera(flight){
- const model=flight?avion():await viajero(),draw=[];
+export async function figuraLigera(flight,tipo=''){
+ const model=flight?avion():tipo?vehiculo(tipo):await viajero(),draw=[];
  model.traverse(o=>{if(o.isMesh)draw.push(vertices(o))});
  const tile=document.createElement('canvas'),out=tile.getContext('2d',{willReadFrequently:true});
- let zbuf,image;
+ const memorias=[];let zbuf,image;
  return (ctx,W,H,cam,base,f)=>{
-  const a=cam.avatar,tilt=flight?0:cam.tilt,level=cam.quality??2;
-  const w=(flight?[290,460,680]:[116,160,262])[level],h=Math.round(w*(flight?.64:2));
+  const a=tipo?cam.auto:cam.avatar,tilt=flight&&!cam.nave?0:cam.tilt,level=cam.quality??2;
+  const w=(flight||tipo?[304,480,720]:[124,168,278])[level],h=Math.round(w*(flight?.77:tipo?.81:2));
   if(!image||w!==tile.width){
-   tile.width=w;tile.height=h;image=out.createImageData(w,h);zbuf=new Float32Array(w*h)
+   tile.width=w;tile.height=h;
+   [image,zbuf]=memorias[level]??=[out.createImageData(w,h),new Float32Array(w*h)]
   }
   zbuf.fill(Infinity);image.data.fill(0);
   let foco,ox=w*.5,oy=h*.5,dx,dy,scale;
-  if(flight){
+  if(tipo||flight&&cam.nave){
+   if(tipo)model.actualizar({...a,x:0,y:0,yaw:a.yaw-cam.yaw});
+   else{
+    model.animar(cam.rotor);model.rotation.set(cam.climb,cam.yaw-cam.nave.yaw,-cam.bank,'YXZ')
+   }
+   const centro=base[2];
+   if(centro<.8)return;
+   foco=centro*w/(tipo?6.3:12.9);scale=f/foco;
+   const x=base[0]/centro,y=(base[1]-(tipo?.84:0))/centro;
+   ox-=x*foco;oy-=y*foco;dx=W*.5+x*f;dy=H*.5+y*f
+  }else if(flight){
    model.animar(cam.rotor);model.rotation.set(.68*cam.tilt+cam.climb,0,-cam.bank,'XYZ');
    base=[0,0,22];foco=w*1.65;scale=Math.min(W*.55,H*.88)/foco;dx=W*.5;dy=H*.662
   }else{
@@ -190,8 +222,8 @@ export async function figuraLigera(flight){
    const x=base[0]/centro,y=(base[1]-.92*Math.cos(tilt))/centro;
    ox-=x*foco;oy-=y*foco;dx=W*.5+x*f;dy=H*.5+y*f
   }
-  model.updateMatrixWorld(true);
-  for(const paint of draw)paint(ox,oy,foco,base,tilt,cam.yaw,zbuf,image.data,w,h);
+  model.scale.setScalar(a?.escala||1);model.updateMatrixWorld(true);
+  for(const paint of draw)paint(ox,oy,foco,base,tilt,cam.yaw,zbuf,image.data,w,h,a?.tinte,a?.sinSombrero);
   out.putImageData(image,0,0);
   ctx.drawImage(tile,dx-w*scale*.5,dy-h*scale*.5,w*scale,h*scale)
  }

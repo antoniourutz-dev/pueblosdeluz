@@ -106,3 +106,71 @@ function activarMando(el,actualizar){
  };
  return soltar
 }
+
+// El paso se mide en metros recorridos. Al girar quieto no se reproduce una zancada completa.
+function fasePaso(m,phase,dist,dt,signo=1){
+ const v=dist/Math.max(.001,dt);
+ const ciclo=clamp(.65+v*.49,.78,1.51);
+ m.ciclo=suavizar(m.ciclo??ciclo,ciclo,dt,.13);
+ return (phase+signo*(dist/m.ciclo+Math.abs(m.turn)*dt*.21)*Math.PI*2)%(Math.PI*2)
+}
+function camaraAerea(cam,m,dt,altura,reducido){
+ // El avión ocupa su posición en el mundo. La cámara persigue el rumbo desde atrás.
+ const retraso=giroCorto(cam.yaw-(m.vista??cam.yaw));
+ const yaw=m.vista=cam.yaw-(reducido?0:clamp(retraso*Math.exp(-dt/.22),-.145,.145));
+ const inclinacion=clamp(cam.tilt-(reducido?0:cam.climb*.39),.11,1.32);
+ const d=25+Math.min(4,m.vuelo*.065),a=inclinacion+.158;
+ const x=cam.x-d*Math.sin(yaw)*Math.cos(a),y=cam.y+d*Math.cos(yaw)*Math.cos(a);
+ // Amortiguar las oscilaciones del MDT. Mantener separación al remontar una ladera.
+ const fondo=altura(cam.x,cam.y);
+ m.horizonte=Math.max(fondo-6,suavizar(m.horizonte??fondo,fondo,dt,1.05));
+ const h=m.horizonte+cam.z;
+ return {...cam,x,y,yaw,tilt:inclinacion,z:h+d*Math.sin(a)-altura(x,y),nave:{x:cam.x,y:cam.y,yaw:cam.yaw,h}}
+}
+const perfilesCoche={tractor:[1.35,3.15,5.1],turismo:[3.8,7.8,13.8],camioneta:[3,6.1,10]};
+function cabeCoche(p,blocked){
+ const u=Math.sin(p.yaw),v=Math.cos(p.yaw);
+ if(Math.max(Math.abs(p.x),Math.abs(p.y))>879)return false;
+ for(let a=-4;a<=4;a++)for(let b=-2;b<=2;b++){
+  const x=p.x+a*.53*u+b*.49*v,y=p.y-a*.53*v+b*.49*u;
+  if(blocked(x,y))return false
+ }
+ return true
+}
+function conducir(p,m,dt,gas,giro,freno,velocidad,blocked){
+ const inicial=m.coche||0;
+ const objetivo=freno?0:gas*(gas<0?3.2:velocidad);
+ const acel=freno?9:inicial*gas<0?6.6:!gas?2.45:gas<0?2.1:3.2;
+ m.coche=inicial+clamp(objetivo-inicial,-dt*acel,dt*acel);
+ const tope=.58/(1+Math.pow(Math.abs(m.coche)/8,2));
+ m.volante=suavizar(m.volante||0,giro*tope,dt,giro?.153:.099);
+ const ds=(inicial+m.coche)*dt/2,n=Math.max(1,Math.ceil(Math.abs(ds)/.095)),d=ds/n;
+ const delta=d*Math.tan(m.volante)/(m.batalla||2.48);
+ m.choque=false;
+ for(let j=0;j<n;j++){
+  const a=p.yaw+delta/2;
+  const paso={x:p.x+d*Math.sin(a)+delta*1.24*Math.cos(a),y:p.y-d*Math.cos(a)+delta*1.24*Math.sin(a),yaw:p.yaw+delta};
+  if(!cabeCoche(paso,blocked)){m.choque=true;m.coche=0;break}
+  Object.assign(p,paso);m.rueda=((m.rueda||0)+d/.35)%(2*Math.PI)
+ }
+ m.balanceo=suavizar(m.balanceo||0,clamp(m.coche**2*Math.tan(m.volante)*.004,-.055,.055),dt,.21);
+ m.cabeceo=suavizar(m.cabeceo||0,clamp((m.coche-inicial)/Math.max(.001,dt)*.004,-.038,.017),dt,.16)
+}
+function seguirCoche(p,m,tipo,blocked,altura,dt,interior){
+ const u=Math.sin(p.yaw),v=Math.cos(p.yaw),h=altura(p.x,p.y);
+ const z=(l,c)=>altura(p.x+u*l+v*c,p.y-v*l+u*c);
+ const pitch=clamp(Math.atan2(z(1.24,0)-z(-1.24,0),2.48),-.24,.24);
+ const roll=clamp(Math.atan2(z(0,.82)-z(0,-.82),1.64),-.16,.16);
+ const auto={tipo,x:p.x,y:p.y,yaw:p.yaw,pitch:pitch+(m.cabeceo||0),roll:roll+(m.balanceo||0),volante:m.volante,giro:m.rueda};
+ const yaw=m.vista=interior?p.yaw:p.yaw-clamp(giroCorto(p.yaw-(m.vista??p.yaw))*Math.exp(-dt/.17),-.25,.25);
+ const sx=Math.sin(yaw),sy=Math.cos(yaw);
+ let d=0;
+ for(let k=2.2;k<8.5;k+=.2){
+  if(blocked(p.x-sx*k,p.y+sy*k))break;
+  d=k
+ }
+ d=m.retro=Math.min(d,suavizar(m.retro??d,d,dt,.26));
+ if(interior||d<3.5)return {...p,x:p.x-.3*v,y:p.y-.3*u,z:tipo==='tractor'?1.99:tipo==='camioneta'?1.54:1.32,tilt:clamp(.105-pitch,-.09,.34)};
+ const x=p.x-sx*d,y=p.y+sy*d;
+ return {...p,x,y,yaw,z:Math.max(1.85,h-altura(x,y)+1.4+d*.218),tilt:.224,auto}
+}

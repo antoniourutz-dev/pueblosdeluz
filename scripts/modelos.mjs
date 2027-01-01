@@ -5,8 +5,9 @@ import vm from 'node:vm';
 import {exportar,construir,dispose,nivelesSuelo} from '../dist/ciudad.mjs';
 const read=p=>fs.readFileSync(new URL('../dist/'+p,import.meta.url));
 const c=vm.createContext({console,TextDecoder,Float32Array});
-for(let f of ['pueblos','red','mediciones','alturas','motor','tejido','parcelas','relieve'])vm.runInContext(read(f+'.js').toString(),c);
-const {leerMalla,leerEntorno,meshTown,hitos,terrenoIGN,lugares}=vm.runInContext('({leerMalla,leerEntorno,meshTown,hitos,terrenoIGN,lugares})',c);
+for(let f of ['pueblos','red','mediciones','alturas','motor','tejido','parcelas','relieve','alzados'])vm.runInContext(read(f+'.js').toString(),c);
+const {clavesPlaza,fichaAlzado,archivosAlzado,rejillaAlzado,leerMalla,leerEntorno,meshTown,hitos,terrenoIGN,lugares}=vm.runInContext('({clavesPlaza,fichaAlzado,archivosAlzado,rejillaAlzado,leerMalla,leerEntorno,meshTown,hitos,terrenoIGN,lugares})',c);
+globalThis.rejillaAlzado=rejillaAlzado;
 globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.()}};
 let n=0,total=0,alturas=0,visibles=0;
 const ids=process.argv.includes('--plazas')?[14,44]:lugares.map((d,i)=>i);
@@ -15,6 +16,8 @@ for(let i of ids){
  assert.equal(src.name,lugares[i].name);assert.equal(src.lat,lugares[i].lat);assert.equal(src.lon,lugares[i].lon);
  const piloto=i===14||i===44;
  if(piloto){
+  src.laminas=[];
+  for(const j of clavesPlaza(i))src.laminas[j]=fichaAlzado(j,read('fachadas/'+archivosAlzado[j]));
   const b=gunzipSync(read('mallas/'+i+'.bin'));
   src.malla=leerMalla(src,b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
   assert.equal(src.malla.roofs.size,i===14?258:189)
@@ -48,7 +51,16 @@ for(let i of ids){
  if(piloto){
   assert(root.nodes[0].extras.cubiertasReconstruidas===src.malla.roofs.size);
   assert(root.nodes[0].extras.triangulosCubierta===src.malla.caras);
-  assert.equal(root.images.length,1);assert.equal(root.images[0].mimeType,'image/jpeg');
+  assert.equal(root.images.length,i===14?2:4);
+  for(const [k,img] of root.images.entries()){
+   if(!k)continue;
+   const source=src.laminas.find(a=>a?.nombre===img.name);
+   assert(source&&img.extras.fuente===source.fuente&&img.extras.licencia===source.licencia);
+   const v=root.bufferViews[img.bufferView],o=28+bytes.readUInt32LE(12)+v.byteOffset;
+   assert(bytes.subarray(o,o+v.byteLength).equals(source.bytes));
+   assert(root.materials.some(m=>m.pbrMetallicRoughness.baseColorTexture?.index===k))
+  }
+  assert.equal(root.images[0].mimeType,'image/jpeg');
   assert.equal(root.materials.filter(m=>m.pbrMetallicRoughness.baseColorTexture?.index===0).length,2);
   const image=root.bufferViews[root.images[0].bufferView],offset=28+bytes.readUInt32LE(12)+image.byteOffset;
   assert(bytes.subarray(offset,offset+image.byteLength).equals(read('img/pnoa'+i+'.jpg')));

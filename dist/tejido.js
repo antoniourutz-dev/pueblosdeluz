@@ -56,11 +56,25 @@ function trazarPaseo(i,k,reves=false){
   const a=punto(s-3.8),b=punto(s+3.8);
   let yaw=Math.atan2(b[0]-a[0],a[1]-b[1]);
   if(!vuelo)return {x,y,yaw,tilt:-.04,z:1.68};
-  // Rumbo filtrado sobre un corredor amplio. Se mantiene la misma referencia al cambiar de cámara.
-  const rumbo=(a,b)=>{const u=punto(a),v=punto(b);return Math.atan2(v[0]-u[0],u[1]-v[1])};
-  yaw=rumbo(s-29,s+54)+.22;
-  const r=70;
-  return {x:x-r*Math.sin(yaw),y:y+r*Math.cos(yaw),yaw,tilt:.72,z:66}
+  // Aproximación por múltiples muestras del eje. El avión describe una curva amplia
+  // aunque la calle cambie bruscamente de dirección. Se conserva el punto del paseo.
+  function prolongar(t){
+   if(t>=0&&t<=largo)return punto(t);
+   const v=t<0?0:largo,q=punto(v),a=punto(v-24),b=punto(v+24);
+   const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+   return q.map((x,j)=>x+(t-v)*(b[j]-a[j])/l)
+  }
+  function suavizado(t){
+   const centro=[0,0];let peso=0;
+   for(let j=-12;j<=12;j++){
+    const g=Math.exp(-.5*(j/4.5)**2),v=prolongar(t+j*4);
+    centro[0]+=v[0]*g;centro[1]+=v[1]*g;peso+=g
+   }
+   return centro.map(n=>n/peso)
+  }
+  const [cx,cy]=suavizado(s),q=suavizado(s-4),r=suavizado(s+4);
+  yaw=Math.atan2(r[0]-q[0],q[1]-r[1]);
+  return {x:cx,y:cy,yaw,tilt:.67,z:73}
  }
  return {nombre,p,largo,punto,pose}
 }

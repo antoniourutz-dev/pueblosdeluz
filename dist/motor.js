@@ -31,7 +31,7 @@ function meshTown(src){
   if(p.length>2&&Math.hypot(p[0][0]-p.at(-1)[0],p[0][1]-p.at(-1)[1])<.05)p.pop();
   if(p.length<3||area2(p)<2)continue;
   let [x,y]=centerOf(p),r=Math.max(...p.map(a=>Math.hypot(a[0]-x,a[1]-y))),s=Math.abs(Math.floor(x*19+y*13)),church=b.kind.includes('edi_rel'),ind=b.kind.includes('ins_ind'),h=b.h===4&&!ind?(s%7===0?6.1:3.55):b.h;
-  const medida=typeof alturasLaser!=='undefined'&&alturasLaser[src.id]?.[b.fid];
+  const medida=!src.historica&&typeof alturasLaser!=='undefined'&&alturasLaser[src.id]?.[b.fid];
   if(medida)h=medida[0]/10;
   const tin=src.malla?.roofs.get(b.fid);
   if(tin)h=Math.max(1.15,tin.alero-src.malla.height(x,y));
@@ -58,7 +58,7 @@ function meshTown(src){
 function buildSurface(src,buildings,photo,waterOn,flight){
  const tile=document.createElement('canvas'),N=2048;tile.width=tile.height=N;
  let ctx=tile.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#b9bc87';ctx.fillRect(0,0,N,N);
- if(photo)ctx.drawImage(photo,0,0,N,N);
+ if(src.historica)ctx.drawImage(tierraDeLabor(src),0,0);else if(photo)ctx.drawImage(photo,0,0,N,N);
  if(src.detail)ctx.drawImage(src.detail,896,896,256,256);
  ctx.translate(N/2,N/2);ctx.scale(N/3400,N/3400);
  ctx.lineCap=ctx.lineJoin='round';
@@ -105,9 +105,12 @@ function buildSurface(src,buildings,photo,waterOn,flight){
 // Proyección con recorte del plano cercano. Los equipos sin WebGL usan el mismo modelo de edificios.
 function createScene(canvas,src,buildings,photo,waterOn,flight){
  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
- let figura=null,terminado=false,pendiente=false;
+ let figura=null,terminado=false,pendiente=false;const garaje=new Map();
  function cargarPersona(refrescar){
   if(terminado||pendiente||figura)return;
+  if(!flight&&src.vehiculo)import('./figuras.mjs').then(mod=>mod.figuraLigera(false,src.vehiculo)).then(fn=>{
+   if(!terminado){garaje.set(src.vehiculo,fn);refrescar()}
+  });
   pendiente=true;
   import('./figuras.mjs').then(mod=>mod.figuraLigera(flight)).then(fn=>{
    if(terminado)return;
@@ -116,9 +119,9 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
  }
  let ground=buildSurface(src,buildings,photo,waterOn,flight),lastW=0,lastH=0,buf,base=document.createElement('canvas'),baseCtx=base.getContext('2d',{alpha:true});
  const deck=!flight&&src.id===63&&!!src.dem;
- const relief=(flight||deck||src.malla)&&!src.archive?(src.dem?terrenoIGN(src):generarRelieve(src)):null;let zbuf;
- const fog=[226,224,199],trees=src.malla?[...src.malla.trees,...(photo?grove(ground,src).filter(b=>Math.max(Math.abs(b.x),Math.abs(b.y))>200):[])]:photo&&!src.archive?grove(ground,src):[],crowns=src.malla?Array.from({length:6},(_,i)=>encina(i,flight)):flight?[]:Array.from({length:6},(_,i)=>crown(i)),objects=buildings.concat(trees);
- const iconos=src.malla?crowns.map(tile=>{
+ const relief=(flight||deck||src.malla||src.historica)&&!src.archive?(src.dem?terrenoIGN(src):generarRelieve(src)):null;let zbuf;
+ const fog=[226,224,199],trees=src.bosque|| (src.malla?[...src.malla.trees,...(photo?grove(ground,src).filter(b=>Math.max(Math.abs(b.x),Math.abs(b.y))>200):[])]:photo&&!src.archive?grove(ground,src):[]),crowns=src.malla||src.historica?Array.from({length:6},(_,i)=>encina(i,flight)):flight?[]:Array.from({length:6},(_,i)=>crown(i)),objects=buildings.concat(trees);
+ const iconos=src.malla||src.historica?crowns.map(tile=>{
   const c=document.createElement('canvas');c.width=c.height=72;
   const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(tile,0,0,72,72);return c
  }):null;
@@ -146,6 +149,8 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
   const pat=ctx.createPattern(a,'repeat');textures.set(kind,pat);return pat
  }
  let roads=[],rx=Infinity,ry=Infinity,local;
+ // Cuando sólo se mueven los vecinos, reutilizar la capa estática en Canvas.
+ let instantanea=null,claveFondo='';
  // Un anillo poco denso en el horizonte y muestras de suelo próximas al visitante.
  function sueloLocal(x,y,level){
   const cx=Math.round(x/12)*12,cy=Math.round(y/12)*12;
@@ -181,25 +186,6 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
   const view=([x,y,z])=>{let dx=x-X,dy=y-Y,d=dx*v-dy*u;return [dx*u+dy*v,(Z-z-groundZ)*c-d*s,d*c+(Z-z-groundZ)*s]};
   const screen=q=>[W/2+q[0]*f/q[2],mid+q[1]*f/q[2]];
   const horizon=mid-f*Math.tan(cam.tilt);
-  let sky=ctx.createLinearGradient(0,Math.min(0,horizon-H*.73),0,Math.max(1,horizon));
-  sky.addColorStop(0,'#5396bf');sky.addColorStop(.65,'#bfdae1');sky.addColorStop(1,'#f6ead1');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-  // Muestreo inverso de una ortofoto georreferenciada. Se calcula un incremento por línea de pantalla.
-  let BW=base.width,BH=base.height,px=new Uint32Array(buf.data.buffer),ratio=W/BW,m=2048/3400,start=BH,tex=ground.pixels,fine=ground.fine;
-  if(terrain){
-   pintarTerreno(src.malla&&!flight?sueloLocal(X,Y,level):level<2&&(cam.z>=105||src.malla)?relief.light:relief,buf,tex,view,screen,W,H,zbuf,cam.tilt,f,fine);start=0
-  }else for(let row=0;row<BH;row++){
-   let a=((row+.5)*ratio-mid)/f,den=s+a*c;if(den<=0)continue;
-   if(start===BH)start=row;
-   let depth=Z/den,dist=depth*(c-a*s),step=ratio*depth/f,x=1024+(X+dist*v-W*.5*depth*u/f)*m,y=1024+(Y-dist*u-W*.5*depth*v/f)*m;
-   let tx=u*step*m,ty=v*step*m,fade=clamp((dist-550)/1150,0,1),ix=row*BW;
-   for(let j=0;j<BW;j++,x+=tx,y+=ty){
-    let val=x>=0&&y>=0&&x<2048&&y<2048?tex[((y|0)<<11)+(x|0)]:0xffc7e0e2;
-    if(fine&&x>=896&&y>=896&&x<1152&&y<1152)val=fine[Math.floor((y-896)*6.25)*1600+Math.floor((x-896)*6.25)];
-    if(fade>0){let a=1-fade;val=0xff000000|((val&255)*a+fog[0]*fade)|(((val>>8&255)*a+fog[1]*fade)<<8)|(((val>>16&255)*a+fog[2]*fade)<<16)}
-    px[ix+j]=val
-   }
-  }
-  if(start<BH){baseCtx.putImageData(buf,0,0);ctx.drawImage(base,0,start,BW,BH-start,0,start*H/BH,W,H-start*H/BH)}
   function face(p,col,line=0,skin=null,roof=null){
    const near=.16;
    let q=p.map(view);
@@ -236,7 +222,30 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    }
    if(line){ctx.lineWidth=line;ctx.strokeStyle='#55331a42';ctx.stroke()}return true
   }
-  if(!flight&&!aboveDeck&&!src.malla){
+  const clave=cam.enReposo?[X,Y,Z,f,cam.yaw,cam.tilt,level,W,H,device].join('|'):'';
+  if(clave&&clave===claveFondo&&instantanea){
+   ctx.drawImage(instantanea,0,0,W,H)
+  }else{
+  let sky=ctx.createLinearGradient(0,Math.min(0,horizon-H*.73),0,Math.max(1,horizon));
+  sky.addColorStop(0,'#5396bf');sky.addColorStop(.65,'#bfdae1');sky.addColorStop(1,'#f6ead1');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  // Muestreo inverso de una ortofoto georreferenciada. Se calcula un incremento por línea de pantalla.
+  let BW=base.width,BH=base.height,px=new Uint32Array(buf.data.buffer),ratio=W/BW,m=2048/3400,start=BH,tex=ground.pixels,fine=ground.fine;
+  if(terrain){
+   pintarTerreno((src.malla||src.historica)&&!flight?sueloLocal(X,Y,level):level<2&&(cam.z>=105||src.malla)?relief.light:relief,buf,tex,view,screen,W,H,zbuf,cam.tilt,f,fine);start=0
+  }else for(let row=0;row<BH;row++){
+   let a=((row+.5)*ratio-mid)/f,den=s+a*c;if(den<=0)continue;
+   if(start===BH)start=row;
+   let depth=Z/den,dist=depth*(c-a*s),step=ratio*depth/f,x=1024+(X+dist*v-W*.5*depth*u/f)*m,y=1024+(Y-dist*u-W*.5*depth*v/f)*m;
+   let tx=u*step*m,ty=v*step*m,fade=clamp((dist-550)/1150,0,1),ix=row*BW;
+   for(let j=0;j<BW;j++,x+=tx,y+=ty){
+    let val=x>=0&&y>=0&&x<2048&&y<2048?tex[((y|0)<<11)+(x|0)]:0xffc7e0e2;
+    if(fine&&x>=896&&y>=896&&x<1152&&y<1152)val=fine[Math.floor((y-896)*6.25)*1600+Math.floor((x-896)*6.25)];
+    if(fade>0){let a=1-fade;val=0xff000000|((val&255)*a+fog[0]*fade)|(((val>>8&255)*a+fog[1]*fade)<<8)|(((val>>16&255)*a+fog[2]*fade)<<16)}
+    px[ix+j]=val
+   }
+  }
+  if(start<BH){baseCtx.putImageData(buf,0,0);ctx.drawImage(base,0,start,BW,BH-start,0,start*H/BH,W,H-start*H/BH)}
+  if(!flight&&!aboveDeck&&!src.malla&&!src.historica){
    if(Math.hypot(X-rx,Y-ry)>22){rx=X;ry=Y;roads=pathDetail(src,X,Y)}
    const asphalt=ctx.createLinearGradient(0,horizon,0,Math.max(horizon+1,H));
    asphalt.addColorStop(0,'#c7beb0');asphalt.addColorStop(.38,'#a39c90');asphalt.addColorStop(1,'#847d72');
@@ -304,7 +313,7 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    if(b.tree){
     let a=view([b.x,b.y,0]);if(a[2]<.65||b.medido&&!flight&&d<1.6)continue;
     let [x,y]=screen(a),h=f*b.h/a[2];
-    if(src.malla&&flight){
+    if((src.malla||src.historica)&&flight){
      const ytop=screen(view([b.x,b.y,b.h*.63]))[1],w=h*.94;
      if(x+w*.5<0||x-w*.5>W||ytop+w<0||ytop-w>H)continue;
      ctx.drawImage(w<82?iconos[b.n]:crowns[b.n],x-w*.5,ytop-w*.43,w,w*.86)
@@ -355,6 +364,10 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
       }
       face(borde,col,0,null,b)
      }else face(q,col,0,null,b);
+     continue
+    }
+    if(side.lamina&&d<125){
+     if(face(q,col))pintarAlzado(ctx,side,view,screen,d<38?4:2);
      continue
     }
     if(!face(q,col,d<edgeLimit?.48:0,skin)||!side.wall||l<1.6||d>paneLimit||flight&&cam.z>54)continue;
@@ -418,8 +431,39 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
     }
    }
   }
+  claveFondo=clave;
+  if(clave){
+   instantanea??=document.createElement('canvas');
+   instantanea.width=canvas.width;instantanea.height=canvas.height;
+   instantanea.getContext('2d',{alpha:false}).drawImage(canvas,0,0)
+  }
+  }
+  for(const a of cam.gente||[]){
+   groundZ=terrain?relief.height(a.x,a.y):0;
+   const base=view([a.x,a.y,.035]);
+   if(base[2]<1.4||Math.abs(base[0])>base[2]*W/(2*f)+1)continue;
+   if(figura)pintarPersona(a,view,face,0,()=>figura(ctx,W,H,{...cam,quality:0,avatar:a},base,f),ctx,screen)
+  }
+  if(cam.auto){
+   const {x,y,yaw,tipo}=cam.auto;
+   groundZ=terrain?relief.height(x,y):0;
+   const c=Math.cos(yaw),s=Math.sin(yaw);
+   // Contacto difuso de las ruedas y proyección del chasis en dirección del sol.
+   const tractor=tipo==='tractor';
+   const forma=tractor?[[-.42,-1.72],[.42,-1.72],[.45,-1.33],[.92,-1.29],[.85,-.86],[.48,-.62],[.68,.22],[.99,.56],[1,1.58],[.62,1.78],[-.62,1.78],[-1,1.55],[-.97,.5],[-.43,.12],[-.41,-.82],[-.91,-.9],[-.91,-1.4],[-.42,-1.47]]:[[-.77,-2],[.73,-2],[.94,-1.52],[.96,1.45],[.8,2],[-.77,2],[-.95,1.57],[-.98,-1.65]];
+   for(const g of [1.13,1.05,.96,.82]){
+    face(forma.map(([u,v])=>[x+(c*u-s*v)*g+.35,y+(s*u+c*v)*g+.22,.02]),'#241e182e')
+   }
+   for(const lado of [-1,1])for(const eje of [-1.24,tractor?1.05:1.24]){
+    face(Array.from({length:14},(_,j)=>{
+     const u=lado*.8+.23*Math.cos(j*Math.PI/7),v=eje+.4*Math.sin(j*Math.PI/7);
+     return [x+c*u-s*v,y+s*u+c*v,.03]
+    }),'#1a191664')
+   }
+   garaje.get(tipo)?.(ctx,W,H,cam,view([x,y,.04]),f)
+  }
   if(cam.avatar){groundZ=terrain?relief.height(cam.avatar.x,cam.avatar.y):0;pintarPersona(cam.avatar,view,face,level,figura?()=>figura(ctx,W,H,cam,view([cam.avatar.x,cam.avatar.y,0]),f):null,ctx,screen)}
-  if(flight&&!cam.orbit){if(figura)figura(ctx,W,H,cam);else aircraft(ctx,W,H,cam)}else if(flight)return;
+  if(flight&&!cam.orbit){groundZ=0;if(figura)figura(ctx,W,H,cam,cam.nave?view([cam.nave.x,cam.nave.y,cam.nave.h]):null,f);else aircraft(ctx,W,H,cam)}else if(flight)return;
   else if(level===2){
    let x=197;ctx.globalAlpha=.13;
    for(let j=0;j<2800;j++){x=x*16807%2147483647;let px=x%W;x=x*16807%2147483647;let py=(x%H)*.28+H*.72;
@@ -427,7 +471,7 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    }ctx.globalAlpha=1
   }
  }
- return {draw,cargarPersona,relief,trees,ground:()=>ground.tile,detail:()=>ground.detail,update(w){ground=buildSurface(src,buildings,photo,w,flight)},dispose(reset=true){terminado=true;figura=null;if(reset)canvas.width=1;base.width=1;ground=null}}
+ return {draw,cargarPersona,relief,trees,ground:()=>ground.tile,detail:()=>ground.detail,update(w){claveFondo='';ground=buildSurface(src,buildings,photo,w,flight)},dispose(reset=true){terminado=true;figura=instantanea=null;if(reset)canvas.width=1;base.width=1;ground=null}}
 }
 
 // Avioneta de ala alta, cámara de seguimiento. Ejes locales de alabeo y cabeceo.

@@ -322,3 +322,44 @@ dialog{background:var(--paper);border:0;border-radius:12px;color:var(--ink);widt
 .timon button:first-child,.timon button:nth-child(3){font-size:2rem}
 .ritmos button[hidden]{display:none}
 @media(max-width:370px){.paseo~.explore #minimap{width:66px;right:6px;top:83px}.ritmos{left:8px}.explore .velocidades button{padding:9px 4px}}
+
+/* El relato y la hora comparten la barra de la escena. */
+.escenas,.epocas,.jornada{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
+.escenas{margin:.75rem 0 1rem;gap:.5rem 1.4rem;padding:.64rem .8rem;border:1px solid var(--line);border-radius:12px;background:#f6f1e5;color:var(--ink);font-size:.92rem}
+.epocas span,.jornada label,.flytime>span{font-weight:650;margin-right:.32rem}
+.epocas a,.jornada :is(button,select){border-radius:7px;padding:.47rem .73rem;font:inherit;color:var(--dark);line-height:1.55;border:1px solid #c7c7b7;text-decoration:none;background:#fffdf7;min-height:40px}
+.epocas a[aria-current],.jornada button[aria-pressed=true]{background:var(--dark);color:white;border-color:var(--dark)}
+.jornada button[hidden]{display:none}
+.jornada select{padding-right:1.9rem;appearance:none;background:#fffdf7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23113f36' stroke-width='2'/%3E%3C/svg%3E") right 8px center/15px no-repeat}
+.criterio{margin-left:auto;font-size:.92rem}.criterio[open]{flex-basis:100%}.criterio summary{color:var(--red);font-weight:650;cursor:pointer}
+.criterio p{margin:.52rem 0}.criterio a:not(.btn){text-decoration:underline}
+.vecindad{color:var(--grey);font-size:.91rem;margin:10px 0}.vecindad:empty{display:none}
+.explore #interior{font-size:.92rem;padding:10px 12px}.flytime{align-items:center}
+.explore .hud{pointer-events:none}
+.tripnav{gap:.65rem}
+@media(max-width:740px){
+ .escenas{padding:.52rem;gap:.5rem}.epocas,.jornada{gap:.3rem;justify-content:space-between;width:100%;font-size:.88rem}
+ .epocas a,.jornada button{padding:.51rem .5rem}.jornada select{padding-left:.5rem}
+ .epocas span,.jornada label{margin:0}.criterio{margin:0;font-size:.88rem}
+ .tripnav .btn{font-size:.9rem;padding:.65rem}.tripnav{gap:.35rem}
+ .explore .flightcredit{max-width:95%;font-size:.68rem}
+ .flytime>span{grid-column:1/-1;font-size:.9rem}.explore #interior{font-size:.88rem;padding:.45rem}
+}
+@media(max-width:410px){
+ .epocas span{display:none}.epocas a{flex:auto;text-align:center;padding:.5rem .3rem}
+ .jornada{display:grid;grid-template-columns:1fr auto auto}.jornada label{line-height:1.15}
+ .tripnav .btn{padding-inline:.43rem}.tripnav select{width:100%}
+}
+
+.formasViaje{display:contents}#modoMovil{display:none}
+main .wrap section.escenas{padding:.52rem .76rem;margin-block:0 .9rem}
+.explore[data-hora="2"]:after{content:"";position:absolute;inset:0;background:linear-gradient(#ffab6130,#ffaf5612);pointer-events:none;z-index:-1}
+@media(max-width:740px){
+ .tripnav .formasViaje{display:none}
+ .toolbar.tripnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.15rem .34rem;margin-bottom:.6rem}
+ .toolbar.tripnav #where,#modoMovil{display:block;width:100%;min-width:0;grid-column:span 2;min-height:44px;font-size:.94rem;padding:9px 24px 9px 9px;background-position:right 7px center}
+ .toolbar.tripnav a.bare{padding:.3rem 0;min-height:34px;font-size:.86rem}
+ main .wrap section.escenas{gap:.4rem;padding:.45rem;margin-block:0 .65rem}
+ .explore .pilot{max-width:51%}
+ .explore .pilot button{font-size:.875rem}
+}
