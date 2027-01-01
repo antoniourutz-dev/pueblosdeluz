@@ -16,25 +16,7 @@ function textura(roof){
  tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
  return tex
 }
-function avion(){
- const group=new T.Group();
- function part(x,y,z,w,h,d,c,rot=0){
-  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.5}));
-  m.position.set(x,y,z);m.rotation.z=rot;group.add(m)
- }
- const cream='#eee4cc',red='#aa402b',blue='#163b42';
- const body=new T.Mesh(new T.SphereGeometry(1,20,16),new T.MeshStandardMaterial({color:cream,roughness:.52}));
- body.scale.set(.65,.62,3.55);group.add(body);
- part(0,.41,-.5,1.12,.62,1.56,blue);part(0,.78,-.44,10.22,.13,1.45,cream);
- part(0,.1,3,3.74,.12,.8,cream);part(0,.68,3,.12,1.28,.73,red);
- for(const side of [-1,1]){
-  part(4.86*side,.78,-.44,.55,.14,1.46,red);part(4.34*side,.78,-.44,.12,.14,1.46,blue);
-  part(1.61*side,.21,-.37,2.59,.07,.07,blue,.431*side);
-  part(.71*side,-.66,-.54,.12,.77,.1,cream,.46*side);
-  part(.85*side,-.99,-.54,.24,.46,.54,'#2d2925');part(1.71*side,.1,3,.38,.14,.82,red)
- }
- return group
-}
+import {avion,viajero} from './figuras.mjs';
 function caminante(){
  const group=new T.Group(),up=new T.Vector3(0,1,0),temp=new T.Vector3();
  group.updatePose=(a,level)=>{
@@ -160,25 +142,11 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   });
   planes.receiveShadow=true;scene.add(planes)
  }
- let figure=flight?avion():caminante(),closed=false,mixer;
+ let figure=flight?avion():caminante(),closed=false;
  (flight?camera:scene).add(figure);
  // La escena ligera funciona durante la descarga y si el lector glTF no está disponible.
- if(!flight)import('./vendor/three/GLTFLoader.js').then(async({GLTFLoader})=>{
-  if(closed)return;
-  const gltf=await new GLTFLoader().loadAsync(new URL('./actor/caminante.glb',import.meta.url).href);
-  const model=gltf.scene;
-  if(closed){dispose(model);return}
-  model.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});
-  const clips=gltf.animations;
-  mixer=new T.AnimationMixer(model);
-  const walk=mixer.clipAction(clips.find(c=>c.name==='Caminar')).play();
-  const idle=mixer.clipAction(clips.find(c=>c.name==='Reposo')).play();
-  model.updatePose=(a,floor)=>{
-   const cycle=a.phase/(2*Math.PI);
-   walk.time=(cycle-Math.floor(cycle))*walk.getClip().duration;
-   walk.weight=a.stride;idle.weight=1-a.stride;idle.time=0;
-   mixer.update(0);model.position.set(a.x,floor+.008,a.y);model.rotation.y=Math.PI-a.yaw
-  };
+ if(!flight)viajero().then(model=>{
+  if(closed){model.liberar();dispose(model);return}
   model.visible=false;scene.remove(figure);dispose(figure);figure=model;scene.add(figure);onReady()
  }).catch(()=>{if(!closed)console.warn('Se mantiene el personaje ligero con marcha capturada.')});
  const light=new T.DirectionalLight('#fff0d3',2.45);
@@ -219,7 +187,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
    m.visible=b.center.distanceTo(camera.position)-b.radius<[86,148,220][cam.quality]
   }
   if(flight){
-   figure.visible=!cam.orbit;const d=21;
+   figure.visible=!cam.orbit;figure.animar(cam.rotor);const d=22;
    figure.position.set(0,-d*.32*Math.tan(camera.fov*Math.PI/360),-d);figure.rotation.set(.64*cam.tilt+cam.climb,0,-cam.bank);
    figure.scale.setScalar(Math.min(1,camera.aspect*.72))
   }else{
@@ -236,7 +204,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   renderer.shadowMap.autoUpdate=figure.visible&&!flight&&cam.quality===2;
   renderer.render(scene,camera)
  }
- return {draw,close(){closed=true;if(mixer){mixer.stopAllAction();mixer.uncacheRoot(figure)}figure.traverse(o=>o.skeleton?.dispose());
+ return {draw,close(){closed=true;figure.liberar?.();figure.traverse(o=>o.skeleton?.dispose());
  if(suelo)suelo.geometry.setIndex(indices[2]);
  light.shadow.dispose();dispose(scene);tiles.dispose();plaster.dispose();renderer.dispose();renderer.forceContextLoss()}}
 }

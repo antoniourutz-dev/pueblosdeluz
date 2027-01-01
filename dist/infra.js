@@ -38,7 +38,7 @@ function obra(i){
  <div class="note"><strong>${d.fecha}</strong><p>${d.nota||(d.lat?'Localización aproximada de la obra.':'Esta ficha carece de localización puntual verificada.')}</p>${refs('',refObra(d))}</div>
  <div class="actions">${k>=0?btn('atlas/'+k,'Mapa','pin','solid')+btn('vuelos/'+k,'Comparar vuelos','layers')+btn('vuelo/'+k,'Sobrevolar','cube'):''}${btn('agua','El camino del agua','book')}</div>
  ${k>=63?'<div class="actions">'+btn('visita/'+k,k===63?'Pasear por la presa':'Recorrer el entorno','people')+leerPaisaje(k)+descargaModelo(k)+'</div>'+historiasDe(k):''}
- ${historiasDelAgua(i,true)}${k>=0?fondosLugar(k):''}
+ ${vinculosCronica(k)}${historiasDelAgua(i,true)}${k>=0?fondosLugar(k):''}
  ${same.length?sect('En el mismo punto de referencia','<div class="actions">'+same.map(o=>btn('obra/'+red.indexOf(o),o.name)).join('')+'</div>'):''}
  ${cerca.length?sect('Pueblos de '+d.zona,'<div class="actions">'+cerca.map(p=>btn('pueblo/'+pueblos.indexOf(p),p.name)).join('')+'</div>'):''}${obrasDe(d)}`)
 }

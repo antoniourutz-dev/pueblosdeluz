@@ -104,7 +104,16 @@ function buildSurface(src,buildings,photo,waterOn,flight){
 }
 // Proyección con recorte del plano cercano. Los equipos sin WebGL usan el mismo modelo de edificios.
 function createScene(canvas,src,buildings,photo,waterOn,flight){
- const ctx=canvas.getContext('2d',{alpha:false});
+ const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+ let figura=null,terminado=false,pendiente=false;
+ function cargarPersona(refrescar){
+  if(terminado||pendiente||figura)return;
+  pendiente=true;
+  import('./figuras.mjs').then(mod=>mod.figuraLigera(flight)).then(fn=>{
+   if(terminado)return;
+   figura=fn;refrescar()
+  }).catch(()=>{if(!terminado)console.warn("Se usará la figura simplificada")})
+ }
  let ground=buildSurface(src,buildings,photo,waterOn,flight),lastW=0,lastH=0,buf,base=document.createElement('canvas'),baseCtx=base.getContext('2d',{alpha:true});
  const deck=!flight&&src.id===63&&!!src.dem;
  const relief=(flight||deck||src.malla)&&!src.archive?(src.dem?terrenoIGN(src):generarRelieve(src)):null;let zbuf;
@@ -409,8 +418,8 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
     }
    }
   }
-  if(cam.avatar){groundZ=terrain?relief.height(cam.avatar.x,cam.avatar.y):0;pintarPersona(cam.avatar,view,face,level)}
-  if(flight&&!cam.orbit)aircraft(ctx,W,H,cam);else if(flight)return;
+  if(cam.avatar){groundZ=terrain?relief.height(cam.avatar.x,cam.avatar.y):0;pintarPersona(cam.avatar,view,face,level,figura?()=>figura(ctx,W,H,cam,view([cam.avatar.x,cam.avatar.y,0]),f):null,ctx,screen)}
+  if(flight&&!cam.orbit){if(figura)figura(ctx,W,H,cam);else aircraft(ctx,W,H,cam)}else if(flight)return;
   else if(level===2){
    let x=197;ctx.globalAlpha=.13;
    for(let j=0;j<2800;j++){x=x*16807%2147483647;let px=x%W;x=x*16807%2147483647;let py=(x%H)*.28+H*.72;
@@ -418,7 +427,7 @@ function createScene(canvas,src,buildings,photo,waterOn,flight){
    }ctx.globalAlpha=1
   }
  }
- return {draw,relief,trees,ground:()=>ground.tile,detail:()=>ground.detail,update(w){ground=buildSurface(src,buildings,photo,w,flight)},dispose(reset=true){if(reset)canvas.width=1;base.width=1;ground=null}}
+ return {draw,cargarPersona,relief,trees,ground:()=>ground.tile,detail:()=>ground.detail,update(w){ground=buildSurface(src,buildings,photo,w,flight)},dispose(reset=true){terminado=true;figura=null;if(reset)canvas.width=1;base.width=1;ground=null}}
 }
 
 // Avioneta de ala alta, cámara de seguimiento. Ejes locales de alabeo y cabeceo.

@@ -1,5 +1,28 @@
 # Pueblos de Luz · Realismo y fluidez
 
+## Octava versión · 1 de enero de 2027
+
+### Personaje, cámara y avión
+
+El paseo emplea una respuesta progresiva en segundos, con frenado más corto que la aceleración. Se normalizan las diagonales. El avance se divide en pasos de hasta 8,5 cm para comprobar obstáculos y permitir deslizarse junto a los muros. Los ritmos máximos hacia delante son 1,05, 1,48 y 2,08 m/s. La cámara en tercera persona admite seguimiento trasero, lateral y frontal con ajuste de distancia ante obstáculos.
+
+La avioneta tiene 2.022 triángulos, hélice móvil y alas con perfil. Las velocidades de referencia del vuelo libre son 20, 33 y 49 m/s. El viraje combina el alabeo con la velocidad de avance. Se permite parar para observar el terreno. La órbita se adapta al punto de inicio. Es un modo de exploración del paisaje.
+
+La vista ligera proyecta el modelo articulado del visitante y la avioneta con una memoria de profundidad y luz local. Se conserva una representación de reserva. Para probar las figuras por separado con Node.js 22, ejecutar `node scripts/figuras.mjs`. La prueba dibuja 36 fotogramas. `node scripts/check.mjs` verifica la crónica, las rutas y la respuesta a los mandos con pasos de simulación de 15, 30, 60 y 120 Hz. Estas frecuencias corresponden a pruebas de movimiento.
+
+### Medición de la vista ligera
+
+Servir la raíz con `python3 -m http.server 8000`. Ejecutar por separado y en primer plano la [prueba de las dos plazas](http://localhost:8000/scripts/prueba-mallas.html#corto) y la [referencia con una imagen](http://localhost:8000/scripts/prueba-mallas.html#referencia). En el navegador remoto sin WebGL 2, la prueba corta en Canvas con ahorro forzado midió 24 fotogramas por modo tras el calentamiento.
+
+| Lugar | Modo | FPS | Mediana de dibujo (ms) | Percentil 95 (ms) |
+| --- | --- | ---: | ---: | ---: |
+| Entrerríos | Paseo | 1,0 | 10,1 | 20,2 |
+| Entrerríos | Vuelo | 1,0 | 11,8 | 15,9 |
+| Vegaviana | Paseo | 1,0 | 11,7 | 25,6 |
+| Vegaviana | Vuelo | 1,4 | 9,1 | 18,0 |
+
+La referencia a 656 × 332 píxeles internos y 1.172 × 592 píxeles CSS registró 60 FPS sin dibujo y unos 0,98 FPS al redibujar una única ortofoto fija o desplazada con lectura sincronizada. Los tiempos de dibujo solo cubren el trabajo medido dentro de cada llamada. La cadencia observada es insuficiente. La referencia limita la interpretación del resultado y queda pendiente la medición sobre GPU y móviles físicos.
+
 ## Séptima versión · 30 de diciembre de 2026
 
 ### Dos núcleos transitables

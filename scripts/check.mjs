@@ -64,6 +64,19 @@ pueblos.forEach((d,i)=>checks.push('place('+i+')','modelPage('+i+')','card('+i+'
 lugares.forEach((d,i)=>checks.push('visitPage('+i+',false)','visitPage('+i+',true)','orthoPage('+i+')','mapPage('+i+')'));
 red.forEach((d,i)=>checks.push('obra('+i+')','obraCard(red['+i+'])'));
 const counts={pueblo:pueblos.length,'3d':pueblos.length,visita:lugares.length,vuelo:lugares.length,vuelos:lugares.length,atlas:lugares.length,obra:red.length};
+const {cronica,archivoCronica,idx}=run('({cronica,archivoCronica,idx})');
+counts.cronica=cronica.length;
+assert.equal(new Set(cronica.map(c=>c.titulo)).size,18);
+for(const [k,c] of cronica.entries()){
+ assert(c.fuentes.length&&c.fuentes.every(f=>archivoCronica[f]&&/^https:/.test(archivoCronica[f][1])));
+ assert(fichasArchivo[c.lamina].local&&lugares[c.lugar]);
+ assert(idx.some(a=>a[0]===c.titulo&&a[2]==='cronica/'+k));
+ const cap=run('paginaCronica('+k+')');
+ assert(cap.includes('href="#visita/'+c.lugar)&&cap.includes('href="#vuelo/'+c.lugar));
+ assert(run('vinculosCronica('+c.lugar+')').includes('href="#cronica/'+k+'"'));
+ checks.push('paginaCronica('+k+')')
+}
+console.log(cronica.length,'capítulos ·',new Set(cronica.flatMap(c=>c.fuentes)).size,'referencias de la crónica');
 const routes=new Set(run('Object.keys(names)').concat('foto'));
 const {historiasObras,historiasFachadas,vuelosArchivo}=run('({historiasObras,historiasFachadas,vuelosArchivo})');
 assert(historiasObras.length>=56 && historiasFachadas.length>=10);
@@ -181,3 +194,36 @@ for(const i of [14,44]){
  }
 }
 console.log('Diez recorridos ·',Math.round(total),'metros ·',muestras,'posiciones verificadas.');
+
+// Mandos analógicos, tiempos de respuesta, límites y colisiones.
+const {mandoCircular,nuevaInercia,actualizarPaso,actualizarVuelo,orbitaLocal}=run('({mandoCircular,nuevaInercia,actualizarPaso,actualizarVuelo,orbitaLocal})');
+assert.equal(Math.hypot(...mandoCircular(.07,.01)),0);
+assert(Math.hypot(...mandoCircular(.45,.28))<.5);
+assert(Math.abs(Math.hypot(...mandoCircular(2,2))-1)<1e-8);
+const base=()=>({x:0,y:0,yaw:0,bank:0,z:90,climb:0});
+function caminar(hz,diagonal,pared){
+ const cam=base(),m=nuevaInercia(),esMuro=(_,y)=>pared&&y< -1.65;
+ for(let f=0;f<3*hz;f++)actualizarPaso(m,cam,1/hz,1,+diagonal,0,1.48,esMuro);
+ for(let f=0;f<hz;f++)actualizarPaso(m,cam,1/hz,0,0,0,1.48,esMuro);
+ assert(m.postura<.002&&m.paso<.002);return cam
+}
+for(const hz of [15,30,60,120]){
+ const normal=caminar(hz,false,false),diagonal=caminar(hz,true,false),lateral=caminar(hz,true,true);
+ assert(normal.y< -4.25&&normal.y> -4.5);
+ assert(Math.hypot(diagonal.x,diagonal.y)<-normal.y);
+ assert(lateral.y>= -1.65&&lateral.y< -1.52&&lateral.x>2);
+ const cam=base(),m=nuevaInercia();
+ for(let j=0;j<hz;j++)actualizarVuelo(m,cam,1/hz,33,1,1,true);
+ assert(cam.bank>.58&&cam.bank<.68&&cam.x>0&&cam.y<0&&cam.z>90);
+ for(let j=0;j<2*hz;j++)actualizarVuelo(m,cam,1/hz,33,0,0,true);
+ assert(Math.abs(cam.bank)<.001&&Math.abs(cam.climb)<.001);
+ const pos=[cam.x,cam.y];actualizarVuelo(m,cam,1/hz,33,0,0,false);
+ assert.equal(cam.x,pos[0]);assert.equal(cam.y,pos[1]);
+ cam.z=559.99;actualizarVuelo(m,cam,.1,49,0,1,true);assert.equal(cam.z,560);
+ cam.z=36.01;actualizarVuelo(m,cam,.1,49,0,-1,true);assert.equal(cam.z,36);
+ for(const [x,y] of [[0,0],[4,72],[120,320],[790,-130],[850,823]]){
+  const ring=orbitaLocal({...cam,x,y},m);
+  assert(Math.hypot(m.ox+Math.sin(ring)*m.radio-x,m.oy+Math.cos(ring)*m.radio-y)<1e-6)
+ }
+}
+console.log('Mandos, colisiones y vuelo verificados con pasos de simulación de 15, 30, 60 y 120 Hz.');

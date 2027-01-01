@@ -2,6 +2,12 @@
 
 Atlas histórico independiente de los pueblos de colonización de Extremadura. Sigue las obras del Plan Badajoz y otros programas de regadío en Badajoz y Cáceres a través de la historia de sus habitantes, los documentos y el territorio.
 
+## La vida detrás del Plan
+
+La [crónica ilustrada](dist/index.html#cronica) recorre los años 1902 a 2026 en 18 capítulos con 29 referencias. Se puede buscar un nombre, una fecha o un lugar y filtrar por tema. Cada capítulo incluye una imagen del atlas con su contexto, una explicación de lo que permite afirmar la documentación y un enlace al lugar para recorrerlo en 3D.
+
+Entre las historias están [el trabajo forzado en el canal de Montijo](dist/index.html#cronica/1), [el horno de Valdelacalzada](dist/index.html#cronica/4), [las fiestas de Vegaviana](dist/index.html#cronica/8) y [el regadío de Orellana](dist/index.html#cronica/17). La crónica distingue los antecedentes del Plan Badajoz, la colonización en otros regadíos extremeños y las actuaciones posteriores.
+
 ## Plazas y calles en 3D
 
 Abre la [plaza de España de Entrerríos](dist/index.html#visita/14/p0) o la [plaza de José Luis Fernández del Amo de Vegaviana](dist/index.html#visita/44/p0). Escoge un trazado, pulsa **Recorrer** y usa el deslizador para detenerte ante un edificio. Puedes invertir el sentido y cambiar a **Avioneta** en el mismo punto. También puedes empezar desde el aire en la [calle Dulce Chacón](dist/index.html#vuelo/14/p1) o la [calle la Jara](dist/index.html#vuelo/44/p1).
@@ -16,13 +22,15 @@ Desde cada destino, abre **Nube 3D**. Gira la escena, elige una vista, cambia el
 * Debajo de las tres nubes, compara cuatro imágenes de cada lugar con el deslizador. Nueve relatos documentados recorren la historia de las fincas, las viviendas, la administración del regadío y la presa. Las maquetas 3D corresponden al entorno contemporáneo.
 * Hay estimaciones de altura para 18.745 huellas de edificio en los pueblos. Cada huella es una parte de la cartografía y puede representar una porción de una casa. El visor da prioridad a las iglesias y ayuntamientos modelados individualmente.
 * En [vuelo sobre Cíjara](dist/index.html#vuelo/63) selecciona **Aliviadero y centrales**. La descarga GLB separa los siete vanos con sus compuertas, el aliviadero, ambas centrales, la coronación y la pasarela.
-* A pie, el visitante de la vista acelerada usa 24 articulaciones y dos secuencias de movimiento. La vista ligera adapta el movimiento a una figura simplificada.
+* El visitante tiene 24 articulaciones y dos secuencias de movimiento. La vista ligera también usa esta figura y conserva una alternativa simplificada si falla la carga.
 
 ## Visita 3D
 
 El atlas incluye 63 pueblos y 118 fichas de obras. De estas, 48 cuentan con un punto de referencia en el visor. Las 13 rutas del agua reúnen 101 paradas. Cada lugar se puede recorrer a pie o en avioneta dentro de su entorno local. Los trayectos entre paradas se realizan mediante el selector de ruta.
 
-La visita arranca en tercera persona. Los dos botones de cámara conservan la posición al cambiar de perspectiva. Los recorridos a pie y los vuelos sobre el presente de [Entrerríos](dist/index.html#visita/14), [Vegaviana](dist/index.html#visita/44) y [Cíjara](dist/index.html#vuelo/63) cuentan con geometría específica y una ortofoto local del PNOA de 425 m de lado. El comparador histórico oculta los edificios y las obras actuales.
+La visita arranca en tercera persona. **Ver de lado**, **Ver de frente** y **Seguir detrás** cambian la posición de la cámara alrededor del personaje. Con el mando táctil se puede graduar la intensidad del movimiento. Elige **Paseo**, **Andar** o **Paso vivo** a pie. En vuelo puedes elegir **Observar**, **Crucero** o **Rápido** y ocultar la avioneta para ver mejor el terreno.
+
+Los dos botones de cámara conservan la posición al cambiar de perspectiva. Los recorridos a pie y los vuelos sobre el presente de [Entrerríos](dist/index.html#visita/14), [Vegaviana](dist/index.html#visita/44) y [Cíjara](dist/index.html#vuelo/63) cuentan con geometría específica y una ortofoto local del PNOA de 425 m de lado. El comparador histórico oculta los edificios y las obras actuales.
 
 Hay 111 entornos descargables, uno para cada pueblo y 48 para las referencias geográficas de las obras. Algunos comparten coordenadas. El terreno del entorno puede estar disponible aunque falte la reconstrucción individual de una obra. El botón **Descargar 3D · GLB** genera en el navegador una maqueta a escala en metros con terreno, edificación y trazados, sin personaje. Los GLB de Entrerríos y Vegaviana incorporan la ortofoto central en el terreno y las cubiertas reconstruidas. Los 30.553 volúmenes cartográficos de los pueblos pueden incluir varias partes del mismo inmueble. Las fachadas, cubiertas, alturas y árboles son aproximaciones. El visor distingue los lugares de referencia del inventario de obras de los modelos propios.
 

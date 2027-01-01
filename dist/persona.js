@@ -42,16 +42,32 @@ function postura(a){
  }
  return parts
 }
-function pintarPersona(a,view,face,level){
+function pintarPersona(a,view,face,level,detallado,ctx,screen){
  const c=Math.cos(a.yaw),s=Math.sin(a.yaw),world=([x,y,z])=>[a.x+x*c+y*s,a.y+x*s-y*c,z];
  const parts=postura(a);
  const ground=p=>{let [x,y,z]=world(p);return [x+.72*z,y+.44*z,.015]};
- for(const {p,q,rx} of parts){
-  if(rx<.045)continue;
-  const A=ground(p),B=ground(q),d=Math.hypot(B[0]-A[0],B[1]-A[1])||1;
-  const dx=(B[1]-A[1])*rx/d,dy=-(B[0]-A[0])*rx/d;
-  face([[A[0]-dx,A[1]-dy,0],[A[0]+dx,A[1]+dy,0],[B[0]+dx,B[1]+dy,0],[B[0]-dx,B[1]-dy,0]],'#241f183c')
+ // Una silueta continua, sin solapar transparencias en codos y rodillas.
+ ctx.beginPath();
+ for(const {p,q,rx,ry,r} of parts){
+  if(rx<.032)continue;
+  const A=view(ground(p)),B=view(ground(q));
+  if(A[2]<.2||B[2]<.2)continue;
+  const [x,y]=screen(A),[u,v]=screen(B),angle=Math.atan2(v-y,u-x);
+  const R=Math.max(rx,ry)*Math.abs(screen([A[0]+1,A[1],A[2]])[0]-x),S=R*r*A[2]/B[2];
+  ctx.moveTo(x-R*Math.sin(angle),y+R*Math.cos(angle));
+  ctx.arc(x,y,R,angle+Math.PI/2,angle+1.5*Math.PI);
+  ctx.arc(u,v,S,angle-Math.PI/2,angle+Math.PI/2);ctx.closePath()
  }
+ ctx.fillStyle='#271f184b';ctx.fill();
+ const centro=view([a.x,a.y,.01]);
+ if(centro[2]>.5){
+  const [x,y]=screen(centro),r=.34*Math.abs(screen([centro[0]+1,centro[1],centro[2]])[0]-x);
+  ctx.save();ctx.translate(x,y);ctx.scale(1,.38);
+  const fade=ctx.createRadialGradient(0,0,0,0,0,r);
+  fade.addColorStop(0,'#2c22187a');fade.addColorStop(1,'#2c221800');
+  ctx.fillStyle=fade;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore()
+ }
+ if(detallado){detallado();return}
  const faces=[],steps=level===0?5:level===1?7:12,step=Math.PI*2/steps;
  for(let {p,q,rx,ry,c:col,r} of parts){
   if(level===0&&rx<.04)continue;
@@ -72,8 +88,8 @@ function pintarPersona(a,view,face,level){
  }
  for(const [p,col] of faces.sort((x,y)=>y[2]-x[2]))face(p,col)
 }
-function seguirPersona(cam,phase,stride,blocked){
- const u=Math.sin(cam.yaw),v=-Math.cos(cam.yaw);
+function seguirPersona(cam,phase,stride,blocked,m=null,dt=.016){
+ const yaw=cam.yaw+(m?.angulo||0),u=Math.sin(yaw),v=-Math.cos(yaw);
  let d=0;
  for(let a=.1;a<=4.21;a+=.15){
   const x=cam.x-u*a,y=cam.y-v*a;
@@ -82,6 +98,10 @@ function seguirPersona(cam,phase,stride,blocked){
  }
  // Al arrimarse a una pared se acerca la cámara y se oculta la figura si ya no hay espacio.
  d=Math.max(0,d-.12);
+ if(m){
+  // Ante un muro se recorta de inmediato. Al despejarse el paso se recupera distancia gradualmente.
+  m.camara=Math.min(d,suavizar(m.camara,d,dt,.18));d=m.camara
+ }
  if(d<1.38)return cam;
- return {...cam,x:cam.x-u*d,y:cam.y-v*d,z:1.55+d*.18,tilt:clamp(cam.tilt+(cam.sueloReal?.24:.15),-.055,.44),avatar:{x:cam.x,y:cam.y,yaw:cam.yaw,phase,stride}}
+ return {...cam,yaw,x:cam.x-u*d,y:cam.y-v*d,z:1.55+d*.18,tilt:clamp(cam.tilt+(cam.sueloReal?.24:.15),-.055,.44),avatar:{x:cam.x,y:cam.y,yaw:cam.yaw+(m?.rumbo||0),phase,stride,tiempo:m?.tiempo||0,lean:clamp((m?.turn||0)*stride*.053,-.09,.09)}}
 }

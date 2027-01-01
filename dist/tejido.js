@@ -53,12 +53,12 @@ function trazarPaseo(i,k,reves=false){
  }
  function pose(s,vuelo=false){
   const [x,y]=punto(s);
-  // En vuelo la orientación es la del eje general. Así se evitan virajes de radio peatonal.
   const a=punto(s-3.8),b=punto(s+3.8);
   let yaw=Math.atan2(b[0]-a[0],a[1]-b[1]);
   if(!vuelo)return {x,y,yaw,tilt:-.04,z:1.68};
-  const u=punto(largo*.2),v=punto(largo*.8);
-  yaw=Math.atan2(v[0]-u[0],u[1]-v[1])+.34;
+  // Rumbo filtrado sobre un corredor amplio. Se mantiene la misma referencia al cambiar de cámara.
+  const rumbo=(a,b)=>{const u=punto(a),v=punto(b);return Math.atan2(v[0]-u[0],u[1]-v[1])};
+  yaw=rumbo(s-29,s+54)+.22;
   const r=70;
   return {x:x-r*Math.sin(yaw),y:y+r*Math.cos(yaw),yaw,tilt:.72,z:66}
  }

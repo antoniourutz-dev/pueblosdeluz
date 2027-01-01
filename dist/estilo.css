@@ -256,3 +256,69 @@ dialog{background:var(--paper);border:0;border-radius:12px;color:var(--ink);widt
 @media(max-width:900px){.paseo label{display:none}.paseo:not([hidden]){gap:7px;padding:8px}.paseo select{max-width:38%}.paseo #sigueRuta{min-width:98px;padding-inline:9px}}
 @media(max-width:670px){.paseo:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 44px auto;grid-template-rows:44px 30px}.paseo select{max-width:100%;width:100%;padding-inline:7px;font-size:.93rem}.paseo #sigueRuta{grid-column:3;grid-row:1;font-size:.9rem}.paseo input{grid-row:2;grid-column:1/3;min-height:32px;width:100%}.paseo output{text-align:center}.paseo #sentido{padding:7px}.paseo+.explore,.paseo~.explore{min-height:360px}.tripnav:has(~.paseo) .bare{display:none}.tripnav:has(~.paseo){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px}.tripnav:has(~.paseo) select{width:100%;min-width:0;padding:6px 5px;font-size:.92rem}.tripnav:has(~.paseo) .btn{font-size:.92rem;padding:8px 11px}.tripnav:has(~.paseo) .btn svg{display:none}}
 @media(max-width:370px){.tripnav:has(~.paseo) .btn{padding-inline:7px}.paseo~.explore #minimap{width:78px;top:80px}.paseo~.explore .hud{font-size:.8rem;max-width:70%}.paseo select{font-size:.875rem}}
+
+/* Crónica y documentos locales */
+.entradaCron,.cron{display:grid;grid-template-columns:1.04fr 1fr;gap:clamp(28px,5vw,86px)}
+.entradaCron{overflow:hidden;align-items:center;margin:2.2rem 0 3rem;background:#153e37;color:var(--paper);border-radius:8px}
+.entradaCron .eyebrow{color:#eac48b}.entradaCron>div{padding:42px 10% 42px 0}.entradaCron h2{margin:.65rem 0}
+.entradaCron p{margin:1rem 0 1.6rem;color:#f2eee0;max-width:48ch}.entradaCron .solid{background:#fffaee;color:#153e37}
+.entradaCron .solid:hover{background:#f7d097}.fotoCron,.archivoCron button{position:relative;display:block;width:100%;height:100%;min-height:290px}
+.fotoCron img{position:absolute;width:100%;height:100%;object-fit:cover;inset:0}.fotoCron span,.archivoCron button span{display:inline-flex;align-items:center;gap:8px;position:absolute;bottom:14px;left:14px;font-size:.86rem;color:white;padding:5px 10px;background:#102c27e6;border-radius:4px}
+.cabCron,.pasoCron,.buscaCron{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cabCron{margin:24px 0 36px;padding:0 0 18px;border-bottom:1px solid var(--line)}.cabCron a{padding-left:0}
+.cabCron label{font-size:.93rem;display:flex;gap:12px;align-items:center;max-width:100%;flex-wrap:wrap}
+.cabCron select{max-width:min(100%,26rem);width:100%;flex:1;min-width:0;text-overflow:ellipsis}
+.cron>*{min-width:0}.cron{align-items:start;grid-template-columns:1fr 1.06fr;margin-bottom:50px}
+.archivoCron{position:sticky;top:104px}
+.archivoCron figure{margin:0}.archivoCron button{min-height:0;cursor:zoom-in;background:#252e29;border-radius:5px;overflow:hidden}
+.archivoCron img{width:100%;height:auto;max-height:58vh;object-fit:contain;display:block}
+.archivoCron figcaption{font-size:1rem;line-height:1.5;margin:12px 0 20px}
+.archivoCron small{display:block;margin-top:3px}.accionesCron,.buscaCron>div,.ecos>div{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.accionesCron .btn{font-size:.94rem;padding:10px 14px}
+.textoCron h1{font-size:clamp(2.6rem,4.2vw,4.6rem);margin:.65rem 0 1.25rem}
+.textoCron>p{font:1.22rem/1.66 var(--display)}.textoCron aside{margin:24px 0 16px;padding:16px 21px;background:#e8eee6;border-left:3px solid var(--teal)}
+.textoCron aside p{font-size:1rem;margin:5px 0 0}.textoCron .refs a{overflow-wrap:anywhere;white-space:normal}
+.pasoCron{margin-top:24px;font-size:.93rem}.pasoCron a:last-child{margin-left:auto}
+.listaCron{border-top:1px solid var(--line);padding:40px 0 45px}.buscaCron{margin:24px 0 12px}
+.buscaCron input{max-width:100%;width:21rem}.buscaCron button{border-radius:24px;font-size:.94rem;padding:7px 16px;border:1px solid #b7c3b9}
+.buscaCron [aria-pressed=true]{color:white;background:var(--teal)}#resultCron{color:var(--grey);margin-bottom:20px}
+.listaCap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+.listaCap a:not([hidden]){display:flex;align-items:center;gap:20px;padding:18px 0;border-top:1px solid var(--line)}
+.listaCap img{width:25%;aspect-ratio:1.45;object-fit:cover;border-radius:4px}.listaCap h3{margin-top:4px;font-size:clamp(1.3rem,2vw,1.8rem)}
+.listaCap a[aria-current]{color:var(--red)}.ecos{margin-block:24px 32px;padding:20px 0;border-block:1px solid var(--line)}
+.ecos>div{gap:15px 32px;margin-top:10px}.ecos a{display:grid;font:1.36rem/1.3 var(--display)}.ecos b{font:600 .93rem/1.6 "Segoe UI",sans-serif;color:var(--grey)}
+@media(max-width:850px){
+ .entradaCron,.cron,.listaCap{grid-template-columns:minmax(0,1fr)}.entradaCron{gap:0}.entradaCron>div{padding:24px 7% 32px}
+ .fotoCron{min-height:0;aspect-ratio:1.95}.fotoCron span{font-size:.78rem;left:8px;bottom:8px}
+ .archivoCron{position:static}.cron{gap:0}.archivoCron img{max-height:38vh}.cabCron{margin:16px 0 22px;gap:4px}
+ .textoCron{display:contents}.textoCron h1,.textoCron>.eyebrow{grid-row:2}.textoCron>.eyebrow{grid-row:1}
+ .textoCron>p{font-size:1.16rem;margin:18px 0 0}.cabCron label{width:100%}.cabCron select{flex:auto}
+ .accionesCron .btn{font-size:.89rem;padding:8px 11px}.listaCap a:not([hidden]){gap:13px}.buscaCron button{padding:6px 12px}
+ .pasoCron a{padding:9px 14px}
+}
+
+/* Control analógico común a la ruta y el vuelo libre */
+.explore .timon{width:142px;height:142px;border-radius:50%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);margin:0;gap:0;place-items:center;touch-action:none;background:radial-gradient(circle,#193f39a3 39%,#0a2825cf 40%,#0a2825bd 68%,#fdf8e97a 69%,#173a36b3 70%);border:1px solid #fff9;box-shadow:0 3px 14px #102e2b40;cursor:grab}
+.explore .timon button{background:none;border:0;box-shadow:none;padding:0;width:100%;height:100%;color:#fffce8;min-height:0;transform:none;font:500 27px/1 Arial;border-radius:50%}
+.explore .timon button:is(:hover,:focus-visible){background:#ffffff30}
+.timon button:first-child{grid-area:2/1}.timon button:nth-child(2){grid-area:1/2}.timon button:nth-child(3){grid-area:2/3}.timon button:nth-child(4){grid-area:3/2}
+.timon i{grid-area:2/2;display:block;width:90%;height:90%;background:radial-gradient(circle at 30% 20%,#fff6dc,#d6c6a6);border:2px solid #fffae8;border-radius:50%;box-shadow:0 4px 9px #0e2928b0;pointer-events:none;transition:transform .12s}
+.timon.dirigiendo i{transition:none;background:#efb864}.timon.dirigiendo{cursor:grabbing}
+.ritmos{position:absolute;left:18px;top:98px;display:grid;justify-items:start;gap:8px}
+.velocidades{display:flex;padding:3px;gap:1px;background:#102e2bea;border:1px solid #fff6;border-radius:10px}
+.explore .velocidades button{box-shadow:none;background:transparent;border:none;padding:9px 11px;font-size:.9rem;touch-action:manipulation}
+.explore .velocidades button[aria-pressed=true]{background:#fffae8;color:var(--ink);font-weight:600}.explore .velocidades button:hover{color:#efbd7c}
+.explore :is(#sinAvion,#perspectiva){padding:9px 12px;font-size:.9rem;touch-action:manipulation}.pilot{gap:7px}.pilot button{touch-action:manipulation}
+@media(min-width:741px){.hud{max-width:min(65%,500px)}#callout{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:740px){
+ .ritmos{top:83px;left:10px;gap:4px}.explore .velocidades button,.explore :is(#sinAvion,#perspectiva){font-size:.875rem;padding:8px}
+ #callout,#instrument{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hud{max-width:calc(100% - 75px)}
+ .explore .timon{width:120px;height:120px;bottom:26px}.explore #minimap{width:87px;top:83px}
+}
+@media(max-width:396px){.explore .velocidades button{padding:8px 5px}.explore #minimap{width:72px}.explore .timon{width:108px;height:108px}}
+@media(max-height:500px) and (min-width:520px){.explore .timon{width:106px;height:106px}.explore #minimap{width:78px}.ritmos{top:82px}.explore .velocidades button,.explore :is(#sinAvion,#perspectiva){padding:6px 9px}.pilot{right:10px}.pilot button{padding:6px 10px}}
+
+
+.timon button:first-child,.timon button:nth-child(3){font-size:2rem}
+.ritmos button[hidden]{display:none}
+@media(max-width:370px){.paseo~.explore #minimap{width:66px;right:6px;top:83px}.ritmos{left:8px}.explore .velocidades button{padding:9px 4px}}
