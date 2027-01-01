@@ -34,10 +34,10 @@ for(const d of materiales)assert(d.credito&&d.titulo&&pueblos[d.pueblo]&&d.ruta&
 for(const k of Object.keys(modelos))assert(run('estudio(modelos['+k+'][0]).polys.length')>0);
 const checks=['home()','historia()','agua()','colonos()','familias()','catalog()','archivo()','sourcesPage()','infraestructura()','rutasPage()'];
 const {historiasLocales,fichasArchivo}=run('({historiasLocales,fichasArchivo})');
-assert(historiasLocales.length>=121&&fichasArchivo.length>=177);
+assert(historiasLocales.length>=121&&fichasArchivo.length>=192);
 for(const h of historiasLocales)assert(lugares[h.i]&&h.titulo&&h.texto&&h.fuente&&/^https?:/.test(h.url));
 console.log('Fototeca ·',fichasArchivo.length,'fichas');
-assert(fichasArchivo.filter(f=>f.local||f.imagen).length>=107);
+assert(fichasArchivo.filter(f=>f.local||f.imagen).length>=112);
 for(const f of fichasArchivo){
  assert(f.fecha&&f.titulo&&f.fondo&&/^https?:/.test(f.url),f.titulo);
  if(f.local)assert(existsSync(join(root,f.local)),f.local);
@@ -68,7 +68,7 @@ red.forEach((d,i)=>checks.push('obra('+i+')','obraCard(red['+i+'])'));
 const counts={pueblo:pueblos.length,'3d':pueblos.length,visita:lugares.length,vuelo:lugares.length,vuelos:lugares.length,atlas:lugares.length,obra:red.length};
 const {cronica,archivoCronica,idx}=run('({cronica,archivoCronica,idx})');
 counts.cronica=cronica.length;
-assert.equal(new Set(cronica.map(c=>c.titulo)).size,23);
+assert.equal(new Set(cronica.map(c=>c.titulo)).size,30);
 for(const [k,c] of cronica.entries()){
  assert(c.fuentes.length&&c.fuentes.every(f=>archivoCronica[f]&&/^https:/.test(archivoCronica[f][1])));
  assert(fichasArchivo[c.lamina].local&&lugares[c.lugar]);
@@ -296,3 +296,66 @@ for(const hz of [15,30,60,120]){
  }
 }
 console.log(aparcamientos+' salidas con vehículo · 9 proyecciones · 4 escenas históricas · 3 franjas horarias.');
+
+// El encuadre no altera la dirección de marcha ni la física. Los dos
+// sentidos de órbita deben mantener la tangente y el ala interior baja.
+const {mirar,actualizarVista,alinear,girarEnCirculo,paradaCasas,cronometroVisita}=run('({mirar,actualizarVista,alinear,girarEnCirculo,paradaCasas,cronometroVisita})');
+for(const hz of [15,30,60,120]){
+ const dt=1/hz, libre=()=>false;
+ for(const tipo of Object.keys(perfilesCoche)){
+  const a=base(),b=base(),m=nuevaInercia(),ref=nuevaInercia();
+  for(let f=0;f<hz;f++){
+   mirar(m,1.52*dt,.12*dt);
+   actualizarVista(m,dt,true,true,false);
+   conducir(a,m,dt,1,.3,false,4,libre);conducir(b,ref,dt,1,.3,false,4,libre);
+   const v=seguirCoche(a,m,tipo,libre,()=>0,dt,false);
+   assert(v.auto&&Number.isFinite(v.z));assert.equal(v.auto.yaw,b.yaw);
+   assert.equal(a.x,b.x);assert.equal(a.y,b.y)
+  }
+  assert(m.mirada>1.3);
+  const dentro=seguirCoche(a,m,tipo,libre,()=>0,dt,true);
+  assert(!dentro.auto&&dentro.yaw-a.yaw>1.3);
+  alinear(m);
+  for(let f=0;f<3*hz;f++)actualizarVista(m,dt,false,true,false);
+  assert(Math.abs(m.mirada)<.002)
+ }
+ for(const x of [-80,80]){
+  const m=nuevaInercia(),c={...base(),x,tilt:.4};
+  orbitaLocal(c,m,33);
+  for(let f=0;f<hz*10;f++){
+   assert(girarEnCirculo(c,m,dt,33,0));
+   assert(Math.abs(Math.hypot(c.x-m.ox,c.y-m.oy)-m.radio)<.001)
+  }
+  assert(c.bank*x<0&&Math.abs(c.bank)>.49);
+  const v=camaraAerea(c,m,dt,()=>0,false);
+  assert(v.nave&&v.bank===c.bank);
+  mirar(m,1,.2);actualizarVista(m,.2,true,true,false);
+  const perfil=camaraAerea(c,m,dt,()=>0,false);
+  assert(Math.abs(perfil.yaw-c.yaw)>.77&&perfil.nave.yaw===c.yaw)
+ }
+ const detener=base();actualizarVuelo(nuevaInercia(),detener,.2,33,-1,0,false);
+ assert(detener.bank<-.25&&detener.y===0);
+ const m=nuevaInercia(),p=base();
+ for(let f=0;f<hz;f++)actualizarPaso(m,p,dt,-1,0,0,1.48,libre,true);
+ assert(p.y>1&&Math.abs(m.rumbo)>3);
+ const medir=cronometroVisita(999);
+ medir(0,false);medir(190,true);
+ let r;
+ for(let j=0;j<hz;j++)r=medir(1000/hz,true);
+ assert(Math.abs(r.fps-hz)<.00001&&r.frames===hz)
+}
+const orig=leerEntorno(JSON.parse(gunzipSync(readFileSync(join(root,'modelos/44.bin')))));
+const viejo={...escenaEpoca(orig,1),hilera:{naturalWidth:1920,naturalHeight:1280}};
+const bloque=hitos(viejo,meshTown(viejo));
+const fotosFila=bloque.filter(b=>b.casa);
+assert.equal(fotosFila.length,12);assert.equal(new Set(fotosFila.map(b=>b.casa)).size,6);
+for(const b of fotosFila){
+ const fac=b.faces.find(l=>l.lamina),{nodos}=rejillaAlzado(fac);
+ assert(nodos.every(({p,f})=>p.every(Number.isFinite)&&f[0]>=0&&f[0]<=1920&&f[1]>=0&&f[1]<=1280));
+ const {x,y}=paradaCasas(b.casa-1);
+ assert(!bloque.some(k=>k.collide!==false&&inShape(k.p,x,y)))
+}
+assert(fichasArchivo[177].local.endsWith('vegaviana-19.jpg'));
+assert(fichasArchivo[178].local.endsWith('vegaviana-13.jpg'));
+console.log('Seis casas, 12 paños, giro de cámara, vuelta completa y contador de fotogramas verificados.');
+

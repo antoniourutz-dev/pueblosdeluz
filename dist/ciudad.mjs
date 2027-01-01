@@ -67,7 +67,8 @@ export function construir(src,bodies,dem,detalle=true){
    const label=b.special?'Monumento':s.wall||s.side?'Fachadas':'Cubiertas';
    let q=s.q;
    if(s.wall)q=q.map(([x,y,z])=>[x,y,z===0?minZ-.15:z]);
-   add(label,q,s.albedo||s.col,alt,b.pieza?' · '+b.pieza:'');
+   const sector=detalle==='visor'&&!b.special?' '+Math.floor(b.x/250)+' '+Math.floor(b.y/250):'';
+   add(label,q,s.albedo||s.col,alt,b.pieza?' · '+b.pieza:sector);
    if(detalle&&s.wall&&center<590)openings(s,alt,zone,center<(src.malla&&detalle!=='archivo'?275:145))
   }
  }

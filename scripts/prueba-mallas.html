@@ -42,7 +42,7 @@ async function run(){
    await Promise.race([new Promise(res=>eng.cargarPersona(()=>{log('Figura 3D cargada');res()})), new Promise(res=>setTimeout(res,6000))]);
    for(let pass=0;pass<(corto?1:2);pass++){
     if(batch)await new Promise(r=>setTimeout(r,10));
-    const ctl=controlCalidad('auto',flight),ruta=trazarPaseo(i,pass);
+    const ctl=controlCalidad('auto',flight),ruta=trazarPaseo(i,pass),m=nuevaInercia();
     let times=[],deltas=[],prev;
     const num=corto?24:75;
     for(let j=corto?-4:-15;j<num;j++){
@@ -52,6 +52,7 @@ async function run(){
      const s=(j+15)*(flight?.5:.055)+3;
      let c={rotor:j*.26,ahorro:corto,...ruta.pose(s,flight),sueloReal:true,bank:0,climb:0,relief:true,quality:corto?0:batch?(flight?0:1):ctl.choose(true)};
      if(!flight)c=seguirPersona(c,4.38*s,1,()=>false);
+     else if(!corto){m.vuelo=18;c=camaraAerea(c,m,1/60,eng.relief.height,false)}
      let st=performance.now();eng.draw(c);if(j>=0)times.push(performance.now()-st)
     }
     times.sort((a,b)=>a-b);let avg=deltas.reduce((v,s)=>v+s,0)/deltas.length;

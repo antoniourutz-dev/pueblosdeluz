@@ -58,3 +58,19 @@ function pintarAlzado(ctx,lado,view,screen,n){
   ctx.drawImage(lado.lamina.imagen,0,0);ctx.restore()
  }
 }
+
+async function fotoHilera(){
+ const foto=new Image();foto.src='fachadas/vegaviana-19.jpg';
+ try{await foto.decode();return foto}catch{return null}
+}
+// Puntos de control del panel de Vegaviana, foto 19 de Estevoaei (CC BY-SA 4.0).
+// Abscisas de la pared alta, alero y puerta, referidas a un origen local de la toma.
+const casasVegaviana=[
+ [110,271,353,76,102,155,249],[355,528,614,70,95,150,247],
+ [616,797,890,58,87,146,246],[894,1076,1179,50,80,155,244],
+ [1181,1370,1481,44,74,151,241],[1488,1674,1733,33,68,155,236]
+];
+function paradaCasas(n){
+ const a=Math.atan2(29.3,58.5),x=10.91*n+5.45;
+ return {x:-13.8+Math.cos(a)*x-11.6*Math.sin(a),y:-147.8+Math.sin(a)*x+11.6*Math.cos(a),yaw:a,tilt:-.187}
+}

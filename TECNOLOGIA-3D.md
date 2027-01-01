@@ -1,5 +1,38 @@
 # Pueblos de Luz · Realismo y fluidez
 
+## Décima versión · 1 de enero de 2027
+
+### Marcha, conductor y cámaras
+
+`scripts/capturas.py` genera `dist/huellas.mjs` con tres tomas de [HOLD](https://github.com/rai-opensource/hold) de RAI Institute y Boston Dynamics, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para regenerar los datos hacen falta NumPy, SciPy y los BVH originales a escala del 100 %. Guarda los tres archivos en un directorio y ejecuta `python scripts/capturas.py DIRECTORIO_BVH`. Se adaptan los ejes, se alinean los contactos izquierdos y se remuestrea un ciclo por toma en 48 puntos.
+
+| Toma | Fotogramas desde cero | Longitud de referencia |
+| --- | --- | --- |
+| S0_slow_walk_0 | 592–747 | 1,08 m |
+| S0_normal_walk_0 | 480–605 | 1,34 m |
+| S0_fast_walk_0 | 319–418 | 1,68 m |
+
+`paso.mjs` interpola las capturas según la longitud de zancada y usa la distancia recorrida para avanzar la fase. Durante el apoyo ajusta la pierna para que el pie permanezca fijo sobre el suelo. En `node scripts/figuras.mjs` el desplazamiento máximo longitudinal entre muestras en pleno apoyo fue de 0,037 mm en una marcha recta simulada sobre terreno plano. La prueba cubre 363 poses. El conductor sentado se anima por cinemática inversa y orientación de la cabeza. Se comprueba la posición de las dos muñecas respecto al aro en cinco posiciones de dirección. Esta postura y las rutinas vecinales son interpretaciones.
+
+`movimiento.js` guarda la dirección de la mirada separada del rumbo del vehículo. Después de soltar la cámara, la vista regresa suavemente al avanzar. El avión conserva el alabeo en vuelo circular. La cámara amortigua sus cambios de rumbo. `node scripts/check.mjs` comprueba el movimiento a 15, 30, 60 y 120 Hz, el giro de mirada interior y exterior, el radio del viraje en ambos sentidos y la lectura del medidor. En la prueba manual se mantuvo el rumbo del tractor en 316° al arrastrar la vista desde atrás hasta el lateral.
+
+### Viviendas y vegetación
+
+La [fotografía de Estevoaei del 2 de junio de 2022](https://commons.wikimedia.org/wiki/File:Vegaviana_19.jpg) documenta un panel local. La vista antigua reproducida en él carece aquí de fecha exacta comprobada. `alzados.js` y `parcelas.js` adaptan la proyección a doce superficies de seis casas distintas. Se conserva la licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) para la proyección. Los números de casa del visor identifican posiciones en la imagen. El volumen, la calle y la ubicación en la recreación de 1959 son orientativos. No se asignan domicilios ni familias. Las descargas GLB siguen correspondiendo al presente.
+
+Hay seis variantes de arbolado, sotobosque y pastos. Las copas usan planos texturizados en WebGL y siluetas reutilizables en la vista ligera. Las especies y el detalle fino son interpretativos, incluso en los centros donde se aprovechan posiciones y alturas del levantamiento LiDAR. El recorte por sectores reduce el trabajo en la malla urbana, el relieve y la vegetación. La calidad automática reduce detalle por debajo de 52 fps y lo recupera tras dos intervalos de al menos 57 fps. La escala de renderizado se restablece al detenerse.
+
+### Rendimiento reproducible
+
+El objetivo es presentar un fotograma cada 16,7 ms. En la visita, **Medir fluidez** toma intervalos de `requestAnimationFrame` durante diez segundos de movimiento. Descarta las pausas y muestra la media de fps y el percentil 95 del tiempo entre fotogramas. No transmite telemetría.
+
+| Prueba en Chrome remoto sin WebGL 2 | Fotogramas | Duración | fps | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Vegaviana · calle la Jara · Recorrer | 104 | 10,1 s | 10,3 | 116,7 ms |
+| Entrerríos · avioneta · Dar una vuelta | 107 | 10,1 s | 10,6 | 116,7 ms |
+
+Con un servidor estático en la raíz, `scripts/prueba-mallas.html#corto` permite medir por separado el coste de la llamada de dibujo y los intervalos reales. En la última muestra de las dos plazas, las medianas de dibujo fueron de 9,2 a 12,5 ms. La presentación completa quedó entre 9,0 y 11,3 fps. Como control, `#referencia` alcanzó unos 10,4 fps al mover una ortofoto sola en un lienzo de 656 × 332 píxeles. La prueba sin escena sí llegó a 60 fps. Los tiempos de dibujo por sí solos no garantizan la fluidez. Quedan pendientes las mediciones en GPU con WebGL 2 y en dispositivos móviles físicos.
+
 ## Novena versión · 1 de enero de 2027
 
 ### Imágenes, geometría y procedencia

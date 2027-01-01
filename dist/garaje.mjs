@@ -64,10 +64,11 @@ export function vehiculo(tipo){
   tubo([-.282,1.42,-.9],[-.282,2.32,-.9],.041,acero);
   tubo([-.282,1.53,-.9],[-.282,2.06,-.9],.072,negro);
   tubo([-.282,2.3,-.9],[-.282,2.34,-.98],.044,negro);
-  tubo([0,1.13,.14],[0,1.47,.45],.038,metal);
-  pieza(new T.TorusGeometry(.23,.021,7,24),negro,0,1.47,.45,-.91);
+  tubo([0,1.13,.14],[0,1.513,.522],.038,metal);
+  pieza(new T.TorusGeometry(.23,.021,7,24),negro,0,1.513,.522,-.91);
   casco(0,1.083,1.045,.52,.136,.48,negro);casco(0,1.216,1.262,.51,.29,.09,goma);
-  // Conductor sentado en el eje del asiento.
+  unir().name='Tractor cooperativo · recreación';
+  // Figura de reserva mientras llega la malla articulada.
   const piel=0xbb7d55,tela=0x315756;
   casco(0,1.205,1.033,.39,.189,.29,0x68513e);
   casco(0,1.51,.986,.428,.562,.287,tela);
@@ -83,7 +84,7 @@ export function vehiculo(tipo){
    tubo([s*.293,1.535,.718],[s*.206,1.497,.465],.048,piel);
    casco(s*.206,1.497,.465,.104,.093,.132,piel)
   }
-  unir().name='Tractor cooperativo · recreación';
+  unir().name='Conductor provisional';
   for(let s of [-1,1])for(let delante of [true,false]){
    const r=delante?.419:.691,w=delante?.19:.374;
    for(const [d,a,c] of [[w,r-.026,goma],[w+.02,r*.61,crema],[w+.036,r*.462,rojo],[w+.059,r*.165,acero]]){
@@ -155,6 +156,7 @@ export function vehiculo(tipo){
  }
  auto.actualizar=(a,piso=0)=>{
   auto.position.set(a.x,piso,a.y);
+  auto.conducir?.(a.volante||0);
   auto.rotation.set(a.pitch||0,-a.yaw,a.roll||0,'YXZ');
   for(const rueda of ruedas)rueda.rotation.set(-(a.giro||0)*.35/(rueda.userData.radio||.35),rueda.position.z<0?-(a.volante||0):0,0,'YXZ')
  };

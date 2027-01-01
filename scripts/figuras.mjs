@@ -1,7 +1,9 @@
 // Comprobar los activos 3D y el renderizado por CPU en memoria con las bibliotecas locales.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {avion,figuraLigera,viajero} from '../dist/figuras.mjs';
+import {leerPaso} from '../dist/paso.mjs';
+import {vehiculo} from '../dist/garaje.mjs';
+import {avion,figuraLigera,viajero,sentarEnTractor} from '../dist/figuras.mjs';
 const a=avion();
 assert.equal(a.children.length,2);
 let tris=0;
@@ -70,6 +72,25 @@ for(const ciclo of [1.16,1.37,1.58]){
  }
 }
 assert(desliz<.001);
+for(const largo of [1.08,1.34,1.68]){
+ for(let j=0;j<48;j++)assert(leerPaso(j/48,largo).every(Number.isFinite));
+ assert.deepEqual(leerPaso(0,largo),leerPaso(1,largo))
+}
+const silla=vehiculo('tractor');
+sentarEnTractor(silla,modelo);
+assert(!silla.getObjectByName('Conductor provisional').visible);
+const cuello=modelo.getObjectByName('neck');
+for(const volante of [-.54,-.32,0,.32,.54]){
+ silla.actualizar({x:0,y:0,yaw:0,volante});
+ silla.updateMatrixWorld(true);
+ assert(Math.abs(cuello.rotation.y+volante*.52)<.0001);
+ for(const [lado,s] of [['Left',1],['Right',-1]]){
+  const [x,y,z]=modelo.getObjectByName(lado+'Hand').matrixWorld.elements.slice(12,15);
+  const a=.12+s*volante*.86,q=.23*Math.sin(a);
+  const error=Math.hypot(x+s*(.23*Math.cos(a)+.012),y-1.542-q*Math.cos(.91),z-.596+q*Math.sin(.91));
+  assert(error<.006,lado+' · muñeca a '+error+' m del punto de agarre')
+ }
+}
 modelo.liberar();
 for(const tipo of ['tractor','camioneta','turismo']){
  const dibujar=await figuraLigera(false,tipo);

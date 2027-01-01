@@ -2,6 +2,20 @@
 
 Atlas histórico independiente de los pueblos de colonización de Extremadura. Sigue las obras del Plan Badajoz y otros programas de regadío en Badajoz y Cáceres a través de la historia de sus habitantes, los documentos y el territorio.
 
+## Mirar alrededor mientras te mueves
+
+En el [tractor de Vegaviana](dist/index.html#visita/44/tractor), mantén W y arrastra el paisaje con el ratón o pulsa Q o E. A y D mueven la dirección. C centra la cámara sin volver a la salida. En la vista exterior puedes acercarte con la rueda. En pantalla táctil usa el mando y arrastra el paisaje con otro dedo. Los mismos controles de mirada funcionan en los otros dos vehículos y durante el paseo.
+
+En la [avioneta de Entrerríos](dist/index.html#vuelo/14) prueba **Dar una vuelta** con el avión visible. Para pilotar, elige **Volar** y usa A y D. Las alas se inclinan y el horizonte permanece estable. A pie, prueba [la calle la Jara](dist/index.html#visita/44/p1) y cambia el ritmo. El visitante mezcla tres ciclos de marcha capturados. El conductor del tractor utiliza el mismo personaje con una postura sentada articulada.
+
+**Medir fluidez** cuenta diez segundos de movimiento en el propio dispositivo. Para comparar equipos, usa el mismo recorrido, tamaño de ventana y nivel de calidad. Anota también si aparece **Vista ligera** o **Three.js · WebGL 2**. La meta es 60 fps. Los resultados del navegador de pruebas se recogen en [Tecnología 3D](TECNOLOGIA-3D.md).
+
+## Seis casas de Vegaviana
+
+En la [hilera recreada](dist/index.html#visita/44/nucleo/casas), elige una de las seis casas para ver su fachada. Los doce paños proceden de una sola vista de archivo reproducida en un panel. La escena representa el núcleo hacia 1959. La ubicación de la hilera es aproximada y la fecha de la imagen histórica no está confirmada.
+
+Siete nuevos capítulos relacionan los pueblos con su archivo. Entre ellos están [la alameda de Valdelacalzada](dist/index.html#cronica/23), [el doble bombeo de Entrerríos](dist/index.html#cronica/24), [las paredes de Vegaviana](dist/index.html#cronica/25), [los talleres de Rosalejo](dist/index.html#cronica/26), [la escuela](dist/index.html#cronica/27), [el agua del Salor](dist/index.html#cronica/28) y [la centralita](dist/index.html#cronica/29).
+
 ## Recorrer el pueblo en el tiempo
 
 Prueba la [camioneta en Entrerríos](dist/index.html#visita/14/camioneta), el [tractor en Vegaviana](dist/index.html#visita/44/tractor) o el [turismo](dist/index.html#visita/44/turismo). Los tres vehículos se pueden conducir en el entorno local de los 63 pueblos. Usa W para acelerar, S para frenar y dar marcha atrás, A y D para girar y la barra espaciadora para detenerte. También funcionan las flechas y el mando táctil. **Vista del conductor** cambia la cámara. En una pantalla estrecha, elige el vehículo en la lista junto al nombre del pueblo.
@@ -12,7 +26,7 @@ El [cine de los planos](dist/index.html#cronica/18), los [patios que alojaron co
 
 ## La vida detrás del Plan
 
-La [crónica ilustrada](dist/index.html#cronica) recorre los años 1902 a 2026 en 23 capítulos con 36 referencias. Se puede buscar un nombre, una fecha o un lugar y filtrar por tema. Cada capítulo incluye una imagen del atlas con su contexto, una explicación de lo que permite afirmar la documentación y un enlace al lugar para recorrerlo en 3D.
+La [crónica ilustrada](dist/index.html#cronica) recorre los años 1902 a 2026 en 30 capítulos con 49 referencias. Se puede buscar un nombre, una fecha o un lugar y filtrar por tema. Cada capítulo incluye una imagen del atlas con su contexto, una explicación de lo que permite afirmar la documentación y un enlace al lugar para recorrerlo en 3D.
 
 Entre las historias están [el trabajo forzado en el canal de Montijo](dist/index.html#cronica/1), [el horno de Valdelacalzada](dist/index.html#cronica/4), [las fiestas de Vegaviana](dist/index.html#cronica/8) y [el regadío de Orellana](dist/index.html#cronica/17). La crónica distingue los antecedentes del Plan Badajoz, la colonización en otros regadíos extremeños y las actuaciones posteriores.
 
@@ -42,7 +56,7 @@ Los dos botones de cámara conservan la posición al cambiar de perspectiva. Los
 
 Hay 111 entornos descargables, uno para cada pueblo y 48 para las referencias geográficas de las obras. Algunos comparten coordenadas. El terreno del entorno puede estar disponible aunque falte la reconstrucción individual de una obra. El botón **Descargar 3D · GLB** genera en el navegador una maqueta a escala en metros con terreno, edificación y trazados, sin personaje. Los GLB de Entrerríos y Vegaviana incorporan la ortofoto central en el terreno, las cubiertas reconstruidas y las proyecciones de fachada con sus créditos. Los 30.553 volúmenes cartográficos de los pueblos pueden incluir varias partes del mismo inmueble. Las fachadas, cubiertas, alturas y árboles son aproximaciones. El visor distingue los lugares de referencia del inventario de obras de los modelos propios.
 
-La fototeca contiene 177 fichas, 107 con imagen en el visor. Las imágenes de referencia contemporáneas de las dos plazas se incluyen con autor y licencia. La ficha de cada lugar distingue documentos locales y referencias a una zona o serie. Además de los nueve relatos del comparador, los 187 relatos del catálogo reúnen 119 historias de pueblos, dos de Cíjara, diez sobre las dos plazas y 56 sobre la gestión y la construcción de 49 obras. El catálogo permanece abierto.
+La fototeca contiene 192 fichas, 112 con imagen en el visor. Las imágenes de referencia contemporáneas de las dos plazas se incluyen con autor y licencia. La ficha de cada lugar distingue documentos locales y referencias a una zona o serie. Además de los nueve relatos del comparador, los 187 relatos del catálogo reúnen 119 historias de pueblos, dos de Cíjara, diez sobre las dos plazas y 56 sobre la gestión y la construcción de 49 obras. El catálogo permanece abierto.
 
 ## Fotogrametría, fachadas e historia del agua
 

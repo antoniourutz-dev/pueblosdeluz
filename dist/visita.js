@@ -8,7 +8,7 @@ function visitPage(i,flight,ruta=null){
  const d=lugares[i],r=d.tipo?'obra/'+red.indexOf(d):'pueblo/'+i;
  const herramientas=`<div class="escala">${flight||tipo?'':'<div class="camaras" role="group" aria-label="Cámara a pie"><button data-persona="1">Primera persona</button><button data-persona="3">Tercera persona</button></div>'}
  ${pilotos[i]&&epoca&&!tipo?'<button id="mirador" class="btn outline">'+pilotos[i].nombre+'</button>':''}
- ${i===63&&flight?'<button id="compuertas" class="btn outline">Aliviadero y centrales</button>':''}${pilotos[i]?.plaza&&epoca&&!tipo?'<button id="plaza" class="btn outline">Ayuntamiento</button>':''}${leerPaisaje(i)}${pasado?'':descargaModelo(i)}<small id="renderer">Vista ligera</small></div>`;
+ ${i===63&&flight?'<button id="compuertas" class="btn outline">Aliviadero y centrales</button>':''}${pilotos[i]?.plaza&&epoca&&!tipo?'<button id="plaza" class="btn outline">Ayuntamiento</button>':''}${i===44&&epoca&&!tipo?btn('visita/44/nucleo/casas','Seis viviendas','people'):''}${leerPaisaje(i)}${pasado?'':descargaModelo(i)}<small id="renderer">Vista ligera</small></div>`;
  return wrap(`<div class="sectionhead compact vhead"><h1>${d.name}</h1>${btn(r,'Abrir ficha','book','bare')}</div>
  <div class="toolbar tripnav"><select id="where" aria-label="Destino de la visita">${destino(i)}</select>
  <div class="formasViaje">${btn('visita/'+i+suffix,'A pie','people',flight||tipo?'outline':'solid')}${i<63&&epoca?btn('visita/'+i+suffix+'/turismo','Turismo','',tipo==='turismo'?'solid':'outline')+btn('visita/'+i+suffix+'/camioneta','Camioneta','',tipo==='camioneta'?'solid':'outline')+btn('visita/'+i+suffix+'/tractor','Tractor','',tipo==='tractor'?'solid':'outline'):''}${btn('vuelo/'+i+suffix,'Avioneta','cube',flight?'solid':'outline')}</div>
@@ -23,40 +23,65 @@ function visitPage(i,flight,ruta=null){
  <button id="minimap" aria-label="Cambiar de posición en el plano"><canvas id="radar" width="320" height="320"></canvas><span>N</span></button>
  <div class="deck timon" aria-label="Mando direccional" role="group"><button data-key="ArrowLeft" aria-label="Girar a la izquierda">‹</button><button data-key="ArrowUp" aria-label="${flight?'Ganar altura':'Avanzar'}">⌃</button><button data-key="ArrowRight" aria-label="Girar a la derecha">›</button><button data-key="ArrowDown" aria-label="${flight?'Perder altura':'Retroceder'}">⌄</button><i aria-hidden="true"></i></div>
  ${tipo?`<div class="ritmos"><div class="velocidades" role="group" aria-label="Velocidad del vehículo">${['Despacio','Normal','Rápido'].map((t,j)=>`<button data-ritmo="${j}" aria-pressed="${ritmoVisita.pie===j}">${t}</button>`).join('')}</div><button id="interior">Vista del conductor</button></div>`:mandosVisita(flight)}
- <div class="pilot">${flight?'<button id="start">Volar</button><button id="orbit">Dar una vuelta</button>':tipo?'<button id="walk">Frenar</button>':'<button id="walk">Caminar</button>'}<button id="origin">Centrar</button></div>
+ <div class="pilot">${flight?'<button id="start">Volar</button><button id="orbit">Dar una vuelta</button>':tipo?'<button id="walk">Frenar</button>':'<button id="walk">Caminar</button>'}<button id="alinear" title="Centrar la cámara sin cambiar de posición (C)">Centrar cámara</button><button id="origin" title="Volver a la posición inicial">Inicio</button></div>
  <div id="busy" role="status">Cargando edificios y vías…</div>
  <div class="flightcredit">© IGN · BTN, MDT y PNOA · CC BY 4.0 scne.es</div></div>
  ${ctx.hay?herramientas:''}
+ ${i===44&&epoca===1?`<section class="hilera"><div><b>Viviendas de colonos</b> <span>· Vegaviana</span>
+ <p>La fotografía del panel muestra seis fachadas distintas. Hemos ajustado cada una a su propia puerta, balcón y tejado. Su posición en este tramo es orientativa. La fecha de la fotografía antigua se desconoce.</p>
+ ${!flight&&!tipo?'<div class="elegirCasa" role="group" aria-label="Visitar una vivienda">'+casasVegaviana.map((_,j)=>'<button data-casa="'+j+'" class="btn outline">Casa '+(j+1)+'</button>').join('')+'</div>':''}
+ <small>Foto del panel de Estevoaei · 2022 · ${href('https://creativecommons.org/licenses/by-sa/4.0/','CC BY-SA 4.0')} · Proyección adaptada · ${href('https://commons.wikimedia.org/wiki/File:Vegaviana_19.jpg','Fuente')} · <a href="#cronica/25">Las paredes de cal</a></small></div>
+ <button data-lamina="177" aria-label="Ampliar la fotografía de las seis casas"><img loading="lazy" src="fachadas/vegaviana-19.jpg" alt="Casas de dos plantas junto al agua"></button></section>`:''}
  ${ctx.hay&&!flight&&epoca?'<div class="vecindad" id="vecindad"></div>':''}
- <div class="tripinfo">${flight?'<label id="heightControl" hidden><input id="terrain" type="checkbox" checked> Relieve</label>':''}<label><input id="showwater" type="checkbox" checked> Resaltar el agua</label><label class="perfil">Calidad <select id="fidelity" aria-label="Calidad de imagen"><option value="auto">Automática</option><option value="fast">Priorizar fluidez</option><option value="fine">Máximo detalle</option></select></label><span id="report" role="status"></span><span id="meter" aria-live="off" title="Fotogramas por segundo mientras te mueves"></span></div>
+ <div class="tripinfo">${flight?'<label id="heightControl" hidden><input id="terrain" type="checkbox" checked> Relieve</label>':''}<label><input id="showwater" type="checkbox" checked> Resaltar el agua</label><label class="perfil">Calidad <select id="fidelity" aria-label="Calidad de imagen"><option value="auto">Automática</option><option value="fast">Priorizar fluidez</option><option value="fine">Máximo detalle</option></select></label><button id="medir" class="btn outline" type="button">Medir fluidez</button><span id="report" role="status"></span><span id="meter" aria-live="off" title="Fotogramas por segundo mientras te mueves"></span></div>
+ <output id="resultadoMedida" hidden></output>
  ${calle?'<details id="origenMalla" class="metodoNube" hidden></details>':''}
  ${tipo==='tractor'?`<aside class="ecos"><b>La fotografía que inspiró el tractor</b>${btn('cronica/21','El centro cooperativo de Vegaviana','pic','bare')}<small>Modelo interpretativo sin arado. El color y las medidas son aproximados.</small></aside>`:''}
  ${vinculosCronica(i)}${pilotos[i]?panelPiloto(i):''}
- <div class="columns"><div><h2>${flight?'Pilota la avioneta':tipo?'Conduce por el pueblo':'Pasea por las calles'}</h2><p>${tipo?'Usa W o ↑ para acelerar, S o ↓ para frenar y retroceder y A o D para girar. Con la barra espaciadora o Frenar detienes el vehículo. El mando táctil permite combinar giro y aceleración. Cambia a Vista del conductor para ver la calle desde el asiento.':flight?'Elige una fecha para ver la misma zona en distintos vuelos del IGN. Pulsa Volar para avanzar. Gira a izquierda o derecha con las flechas y cambia la altura con ↑ y ↓. Ajusta la velocidad con + y − o elige un ritmo. Dar una vuelta activa una órbita desde tu posición. Ocultar avioneta despeja la vista.':'Usa ↑ y ↓ para caminar y ← y → para girar. Con W, A, S y D puedes avanzar, desplazarte de lado y retroceder. Mantén Mayús para acelerar. En tercera persona, pulsa Ver de lado para cambiar el encuadre sin cambiar el rumbo del paseo. Si pulsas Caminar, avanzarás hasta que pares o encuentres una fachada.'} ${tipo?'':'Arrastra el mando circular para combinar movimientos o arrastra el paisaje para mirar.'} Toca el plano para cambiar de posición. Con calidad automática recuperas el detalle al detenerte.</p><div id="stops" class="actions"></div></div>
+ <div class="columns"><div><h2>${flight?'Pilota la avioneta':tipo?'Conduce por el pueblo':'Pasea por las calles'}</h2><p>${tipo?'Usa W o ↑ para acelerar, S o ↓ para frenar y retroceder y A o D para girar. Con la barra espaciadora o Frenar detienes el vehículo. El mando táctil permite combinar giro y aceleración. Cambia a Vista del conductor para ver la calle desde el asiento.':flight?'Elige una fecha para ver la misma zona en distintos vuelos del IGN. Pulsa Volar para avanzar. Gira a izquierda o derecha con las flechas y cambia la altura con ↑ y ↓. Ajusta la velocidad con + y − o elige un ritmo. Dar una vuelta traza una órbita con la avioneta a la vista. Ocultar avioneta despeja la vista.':'Usa ↑ y ↓ para caminar y ← y → para girar. En tercera persona usa W, A, S y D para caminar en la dirección que elijas respecto a la cámara. Mantén Mayús para acelerar. En tercera persona, pulsa Ver de lado para cambiar el encuadre sin cambiar el rumbo del paseo. Si pulsas Caminar, avanzarás hasta que pares o encuentres una fachada.'} Arrastra el paisaje o usa Q y E para mirar alrededor mientras te mueves. Pulsa C o Centrar cámara para recuperar la vista sin volver al inicio. Usa la rueda sobre la vista exterior activa para acercarte. Toca el plano para cambiar de posición. Con calidad automática recuperas el detalle al detenerte.</p><div id="stops" class="actions"></div></div>
  <div><h2>${d.zona}</h2><p>${d.texto||d.arquitectura}</p><small>${pasado?'Recreación interpretativa sobre el relieve moderno. Los modelos y vuelos descargables describen el paisaje actual.':flight?'El relieve usa el modelo digital del terreno del IGN donde está disponible y curvas de nivel como alternativa. Las imágenes históricas se muestran sobre un plano.':paseos[i]?'El paseo sigue el relieve medido. El vuelo histórico conserva la imagen de su época.':'La cámara acelerada sigue el terreno. La vista ligera a pie usa un plano salvo en la coronación de Cíjara.'} Fachadas, cubiertas, alturas y vegetación aproximadas. ${pasado?'':'El azul destaca trazados de agua de la cartografía actual, que incluye obras de distintas épocas.'}</small>
  ${refs('ign',d.tipo?refObra(d):d.fuentes.slice(0,1))}</div></div>
- ${!flight?`<details class="metodoNube"><summary>El visitante y su movimiento</summary><p>El personaje representa a un visitante. La versión WebGL usa una malla con 24 huesos, ropa y sombrero. Las piernas combinan la captura con el cálculo del apoyo de cada pie a partir de la distancia recorrida. La vista ligera utiliza el mismo modelo cuando termina de cargar. Si el dispositivo no lo admite, se dibuja una figura simplificada.</p><small>Marcha adaptada de ${href('https://github.com/rai-opensource/hold','HOLD · RAI Institute y Boston Dynamics')}, S0_normal_walk_0, fotogramas 407–534 y 16–164, ${href('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}. Malla adaptada de ${href('https://grab3d.com/models/characters/man-base-character/','Man Base Character · Grab3D')}, CC0.</small></details>`:''}
+ ${!flight?`<details class="metodoNube"><summary>El visitante y su movimiento</summary><p>El personaje representa a un visitante. La versión WebGL usa una malla con 24 huesos, ropa y sombrero. El paso combina tres capturas humanas. Cadera, brazos y pies cambian de ritmo con la velocidad. Los apoyos se ajustan a la distancia recorrida. La vista ligera utiliza el mismo modelo cuando termina de cargar. Si el dispositivo no lo admite, se dibuja una figura simplificada.</p><small>Marcha adaptada de ${href('https://github.com/rai-opensource/hold','HOLD · RAI Institute y Boston Dynamics')}, S0_slow_walk_0 (592–747), S0_normal_walk_0 (480–605, 407–534 y 16–164) y S0_fast_walk_0 (319–418), ${href('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}. Malla adaptada de ${href('https://grab3d.com/models/characters/man-base-character/','Man Base Character · Grab3D')}, CC0.</small></details>`:''}
  ${obrasDe(d)}`)
 }
 // La calidad se mantiene durante la sesión. Las medidas permanecen en el dispositivo.
 let perfilVisita='auto';
 function controlCalidad(mode,flight){
- let level=flight?0:1,elapsed=0,frames=0,good=0;
+ let level=flight?0:1,elapsed=0,frames=0,good=0,scale=1;
  const choose=moving=>mode==='fine'||!moving?2:mode==='fast'?0:level;
  function sample(ms){
   if(!(ms>0)||ms>2500){elapsed=frames=good=0;return null}
   elapsed+=ms;frames++;
-  if(elapsed<900)return null;
+  if(elapsed<740)return null;
   let fps=1000*frames/elapsed;elapsed=frames=0;
   if(mode==='auto'){
-   // Dos ventanas estables antes de subir. Bajada inmediata si caen los fotogramas.
-   if(fps<29){level=Math.max(0,level-1);good=0}
-   else if(fps>48){if(++good>=2){level=Math.min(2,level+1);good=0}}
-   else good=0
+   // Presupuesto de 16,67 ms. Dejar margen para la composición del navegador.
+   if(fps<52){
+    if(level>0)level--;else scale=Math.max(.74,scale-.13);
+    good=0
+   }else if(fps>=57){
+    if(++good>=2){
+     if(scale<.999)scale=Math.min(1,scale+.13);else level=Math.min(2,level+1);
+     good=0
+    }
+   }else good=0
   }
   return Math.round(fps)
  }
- return {choose,sample}
+ return {choose,sample,escala:moving=>moving&&mode==='auto'?scale:1}
+}
+// Tiempo entre presentaciones de la escena. No cuenta pausas, pestañas ocultas
+// ni repintados ocasionales con la cámara fija.
+function cronometroVisita(duracion=10000){
+ let puntos=[],total=0,activo=false;
+ return function medir(ms,moviendo){
+  if(!moviendo||!(ms>0)){activo=false;return null}
+  if(!activo){activo=true;return null}
+  puntos.push(ms);total+=ms;
+  if(total<duracion)return {segundos:Math.floor(total/1000)};
+  puntos.sort((a,b)=>a-b);
+  return {fps:puntos.length*1000/total,p95:puntos[Math.ceil(.95*puntos.length)-1],frames:puntos.length,ms:total}
+ }
 }
 const cacheViajes=new Map();
 async function terrain(i,signal){
@@ -96,7 +121,7 @@ function setupVisit(i,flight){
  const obstaculo=(x,y)=>blocked(x,y)||peatonCerca(x,y);
  const nombreTipo=tipo==='tractor'?'Tractor':tipo==='turismo'?'Turismo':tipo?'Camioneta':'';
  if(tipo)$('#interior').onclick=e=>{
-  interior=!interior;e.currentTarget.textContent=interior?'Ver desde atrás':'Vista del conductor';refresh()
+  interior=!interior;alinear(motion);e.currentTarget.textContent=interior?'Ver desde atrás':'Vista del conductor';refresh()
  };
  let phase=0,stride=0,gpu=null,gl=null,sinGPU=false;
  const layer=$('#gpu'),status=$('#renderer'),reducido=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -133,9 +158,9 @@ function setupVisit(i,flight){
   }
  }
  if(perspectiva)perspectiva.onclick=()=>{
-  posicion=(posicion+1)%3;syncCamera();refresh()
+  alinear(motion);posicion=(posicion+1)%3;syncCamera();refresh()
  };
- syncCamera();for(let b of $$('[data-persona]'))b.onclick=()=>{tercera=b.dataset.persona==='3';syncCamera();refresh()};
+ syncCamera();for(let b of $$('[data-persona]'))b.onclick=()=>{tercera=b.dataset.persona==='3';alinear(motion);syncCamera();refresh()};
  if(!routeInfo||epocaRuta?.ruta!==routeInfo.id)epocaRuta=null;
  if($('#stages'))$('#stages').onchange=e=>location.hash=e.target.value;
  const site=lugares[i],canvas=$('#pov'),panel=$('#explore'),busy=$('#busy'),report=$('#report'),keys=new Set(),radar=$('#radar'),ctl=new AbortController();
@@ -154,17 +179,26 @@ function setupVisit(i,flight){
  }
  $$('[data-ritmo]').forEach((b,j)=>b.onclick=()=>ajustarRitmo(j));
  if(flight)$('#sinAvion').onclick=e=>{
-  ocultar=!ocultar;e.currentTarget.textContent=ocultar?'Ver avioneta':'Ocultar avioneta';
+  ocultar=!ocultar;alinear(motion);e.currentTarget.textContent=ocultar?'Ver avioneta':'Ocultar avioneta';
   e.currentTarget.setAttribute('aria-pressed',String(ocultar));refresh()
  };
  const pasoRuta=()=>flight?vel*.55:modos[ritmo][1];
  let historic=false,changeId=0,currentScene=null;
  const water=$('#showwater'),speed=flight?$('#start'):$('#walk');
  const fidelity=$('#fidelity'),meter=$('#meter');
- let quality=controlCalidad(perfilVisita,flight);
+ let quality=controlCalidad(perfilVisita,flight),medicion=null,anteriorMovil=false;
+ const medir=$('#medir'),resultado=$('#resultadoMedida');
+ function comenzarMedida(){
+  medicion=medicion?null:cronometroVisita();
+  resultado.hidden=!medicion;
+  resultado.textContent='Muévete durante 10 segundos. El contador se detiene si paras.';
+  medir.textContent=medicion?'Cancelar medición':'Medir fluidez';
+  canvas.focus({preventScroll:true})
+ }
+ medir.onclick=comenzarMedida;
  fidelity.value=perfilVisita;
  fidelity.onchange=()=>{
-  perfilVisita=fidelity.value;quality=controlCalidad(perfilVisita,flight);
+  if(medicion)comenzarMedida();perfilVisita=fidelity.value;quality=controlCalidad(perfilVisita,flight);
   meter.textContent='';refresh()
  };
  const go=(x,y)=>{let way=nearWay(src.roads,x,y,true);if(way.dist>120)way=nearWay(src.roads,x,y);return way.dist<200?way:{x,y,yaw:0,title:''}};
@@ -271,7 +305,7 @@ function setupVisit(i,flight){
   salirRuta();
   auto=on;orbit=circle;limite=false;
   if(!on)motion.vuelo=0;
-  if(on&&circle)ring=orbitaLocal(cam,motion);
+  if(on&&circle)ring=orbitaLocal(cam,motion,vel);
   if(!circle&&!on){motion.vista=undefined;motion.horizonte=undefined}
   speed.textContent=tipo?'Frenar':on?(flight?'Pausa':'Parar'):(flight?'Volar':'Caminar');
   if(flight){$('#orbit').setAttribute('aria-pressed',orbit);$('#orbit').textContent=orbit?'Vuelo libre':'Dar una vuelta'}
@@ -279,6 +313,7 @@ function setupVisit(i,flight){
  }
  function reset(){
   if(!engine)return;
+  if(tipo){interior=false;$('#interior').textContent='Vista del conductor'}
   posicion=0;syncCamera();
   home=openPosition(0,0);
   if(pilotos[i]&&src.dem){
@@ -344,7 +379,7 @@ function setupVisit(i,flight){
   if(tipo)$('#callout').textContent=nombreTipo+(label.title&&label.dist<16?' · '+label.title:'');
   if(epoca!==2)$('#callout').textContent=cortesPueblo[i][epoca][0]+' · Recreación';
   let bearing=(Math.round((cam.yaw+angle)*180/Math.PI)%360+360)%360;
-  $('#instrument').textContent=(tipo?(motion.choque?'Paso bloqueado':(motion.coche<-.01?'R · ':'')+Math.round(Math.abs(motion.coche||0)*3.6)+' km/h'):flight?Math.round(cam.z)+' m  ·  '+(seguir?Math.round(pasoRuta()*3.6):auto?Math.round((orbit?vel:motion.vuelo)*3.6):0)+' km/h':anclado?Math.round(metros)+' m de recorrido':Math.round(Math.hypot(cam.x-home.x,cam.y-home.y))+' m del inicio')+'  ·  '+String(bearing).padStart(3,'0')+'°'+(limite?' · Límite del mapa':'');
+  $('#instrument').textContent=(tipo?(motion.choque?'Paso bloqueado':(motion.coche<-.01?'R · ':'')+Math.round(Math.abs(motion.coche||0)*3.6)+' km/h'):flight?Math.round(cam.z)+' m  ·  '+(seguir?Math.round(pasoRuta()*3.6):auto?Math.round((motion.vuelo)*3.6):0)+' km/h':anclado?Math.round(metros)+' m de recorrido':Math.round(Math.hypot(cam.x-home.x,cam.y-home.y))+' m del inicio')+'  ·  '+String(bearing).padStart(3,'0')+'°'+(flight&&Math.abs(cam.bank)>.024?' · '+(cam.bank<0?'↶ ':'↷ ')+Math.round(Math.abs(cam.bank)*180/Math.PI)+'°':'')+(limite?' · Límite del mapa':'');
  }
  function tick(t){
   raf=0;if(!engine||!alive)return;
@@ -362,20 +397,12 @@ function setupVisit(i,flight){
   m.tiempo+=dt;
   if(enRuta)situar(metros+dt*pasoRuta(),true);
   if(orbit){
-   if(turn){cam.yaw+=angle;angle=0;pilot(true)}
-   else{
-    ring+=m.sentido*dt*vel/m.radio;
-    const nx=m.ox+Math.sin(ring)*m.radio,ny=m.oy+Math.cos(ring)*m.radio;
-    if(Math.max(Math.abs(nx),Math.abs(ny))>882){pilot(false);limite=true}
-    else{
-     cam.x=nx;cam.y=ny;
-     cam.yaw+=giroCorto(-ring-cam.yaw)*(-Math.expm1(-dt/.29));angle=0;
-     m.subida=suavizar(m.subida,rise*16,dt,.19);cam.z=clamp(cam.z+m.subida*dt,36,560);
-     cam.tilt=suavizar(cam.tilt,Math.atan2(cam.z,m.radio),dt,.26);
-     cam.bank=cam.climb=m.turn=0
-    }
-   }
+   if(turn){angle=0;pilot(true)}
+   else if(!girarEnCirculo(cam,m,dt,vel,rise)){pilot(false);limite=true}
   }
+  const mirarTecla=key('e')-key('q');
+  if(mirarTecla)mirar(m,mirarTecla*dt*2.15,0,interior);
+  const orientando=actualizarVista(m,dt,drag||mirarTecla,flight?auto||seguir:tipo&&Math.abs(m.coche||0)>.35,reducido);
   if(!orbit&&!enRuta&&!anclado){
    // La física sigue pasos pequeños incluso si tarda en llegar la siguiente imagen.
    const pasos=Math.max(1,Math.ceil(dt*60));
@@ -389,7 +416,7 @@ function setupVisit(i,flight){
      conducir(cam,m,paso,rise,turn,detener||key(' '),perfilesCoche[tipo][ritmo],obstaculo);
      if(!m.coche&&detener){detener=false;break}
     }else{
-    const andar=actualizarPaso(m,cam,paso,rise||+auto,step,turn,key('shift')?2.45:modos[ritmo][1],blocked);
+    const andar=actualizarPaso(m,cam,paso,rise||+auto,step,turn,key('shift')?2.45:modos[ritmo][1],blocked,tercera);
     phase=fasePaso(m,phase,andar.dist,paso,andar.signo);
     stride=m.postura;
     if(auto&&andar.detenido)pilot(false)
@@ -398,7 +425,7 @@ function setupVisit(i,flight){
   }
   }
   if(flight&&(auto||enRuta))m.rotor=(m.rotor+dt*(18+vel*.33))%(Math.PI*2);
-  const inercia=!anclado&&(Math.abs(m.turn)>.008||Math.abs(m.subida)>.04||Math.abs(m.paso)+Math.abs(m.lado)+m.postura>.018||Math.abs(m.rumbo)>.018||Math.abs(cam.bank)>.005||Math.abs(cam.climb)>.005);
+  const inercia=!anclado&&(Math.abs(m.turn)>.008||Math.abs(m.subida)>.04||Math.abs(m.paso)+Math.abs(m.lado)+m.postura>.018||Math.abs(cam.bank)>.005||Math.abs(cam.climb)>.005);
   const objetivo=tercera&&!flight?[0,Math.PI*.5,Math.PI][posicion]:0;
   let rotando=false;
   if(!flight&&!tipo){
@@ -406,18 +433,19 @@ function setupVisit(i,flight){
    rotando=Math.abs(diff)>.002&&tercera&&!reducido;
    m.angulo=rotando?m.angulo+diff*(-Math.expm1(-dt/.145)):objetivo;
   }
-  const continuar=!!(tipo&&(m.coche||Math.abs(m.volante)>.005||Math.abs(m.cabeceo)>.002||Math.abs(m.balanceo)>.002)||seguir||auto||keys.size||stickX||stickY||inercia||rotando);
+  const continuar=!!(tipo&&(m.coche||Math.abs(m.volante)>.005||Math.abs(m.cabeceo)>.002||Math.abs(m.balanceo)>.002)||seguir||auto||keys.size||stickX||stickY||inercia||rotando||orientando);
   if(dirty||enRuta||delta||continuar){
-   const moving=continuar||!!drag;
-   const fps=quality.sample(moving?delta:0),level=quality.choose(moving);
+   const moving=continuar||!!drag,pararUI=anteriorMovil&&!moving;
+   const fps=quality.sample(moving&&anteriorMovil?delta:0),level=quality.choose(moving);anteriorMovil=moving;
    if(fps!=null){
     meter.textContent=fps+' fps';
     if(fps<22){baja=true;estable=0}
     else if(fps>36&&++estable>1)baja=false
    }
    if(!moving&&meter.textContent)meter.textContent='';
-   let view={...cam,yaw:cam.yaw+angle,orbit:orbit||ocultar,rotor:m.rotor,quality:level,sueloReal:!!(src.malla||src.historica),relief:!flight?!!(src.malla||src.historica):$('#terrain').checked};
-   if(flight&&!view.orbit&&!historic)view=camaraAerea(view,m,dt,view.relief?altura:()=>0,reducido);
+   let view={...cam,yaw:cam.yaw+angle,orbit:ocultar,rotor:m.rotor,moviendo:moving,escala:quality.escala(moving),quality:level,sueloReal:!!(src.malla||src.historica),relief:!flight?!!(src.malla||src.historica):$('#terrain').checked};
+   if(flight&&!view.orbit)view=camaraAerea(view,m,dt,view.relief&&!historic?altura:()=>0,reducido);
+   if(flight&&ocultar||!flight&&!tipo&&!tercera){view.yaw+=m.mirada;view.tilt+=m.elevar}
    if(tipo)view=seguirCoche(view,m,tipo,blocked,view.relief||gpu?altura:()=>0,dt,interior);
    if(!flight&&!tipo&&tercera){
     view=seguirPersona(view,phase,stride,blocked,m,dt);
@@ -433,14 +461,23 @@ function setupVisit(i,flight){
    if(accelerated)try{layer.hidden=false;gpu.draw(view,water.checked)}catch{dropGPU();accelerated=false}
    if(!accelerated){
     if(historic||gpu||sinGPU)engine.cargarPersona(refresh);
-    view.ahorro=!!(src.malla&&moving&&level===0&&baja&&!historic);
+    view.ahorro=!!((src.malla||src.historica)&&moving&&level===0&&(baja||perfilVisita==='fast')&&!historic);
     view.enReposo=!!momento&&!moving&&!pausado();
     engine.draw(view)
    }
    layer.hidden=!accelerated;canvas.style.opacity=accelerated?'0':'1';
    let text=accelerated?'Three.js · WebGL 2':historic?'Vuelo histórico':'Vista ligera';
    if(status.textContent!==text)status.textContent=text;
-   if(dirty||t-lastRead>140){instruments();lastRead=t}dirty=false;
+   if(medicion){
+    const r=medicion(delta,moving);
+    if(r?.frames){
+     resultado.textContent=text+' · '+r.fps.toFixed(1)+' fps · '+r.frames+' fotogramas en '+(r.ms/1000).toFixed(1)+' s de movimiento. El 95 % tardó como máximo '+r.p95.toFixed(1)+' ms. Objetivo de 60 fps, 16,7 ms por fotograma.';
+     medicion=null;medir.textContent='Volver a medir'
+    }else if(r&&resultado.dataset.s!==String(r.segundos)){
+     resultado.dataset.s=String(r.segundos);resultado.textContent='Midiendo · '+r.segundos+' de 10 s en movimiento'
+    }
+   }
+   if(dirty||t-lastRead>140||pararUI){instruments();lastRead=t}dirty=false;
    if(continuar&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
    else if(!pausado()&&!raf&&document.visibilityState!=='hidden'){
     proxima=setTimeout(refresh,view.gente?.length?(gpu?38:86):275)
@@ -452,6 +489,8 @@ function setupVisit(i,flight){
  function keydown(e){
   if(e.key==='Escape')panel.classList.remove('expanded');if(!engine||e.target.matches('input,select,textarea')||e.target.matches('button')&&e.key===' '||$('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey)return;
   let k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(k==='c'){centrarVista();e.preventDefault();return}
+  if(k==='q'||k==='e'){e.preventDefault();keys.add(k);refresh();return}
   if([...arrows,'w','a','s','d','Shift',' ','+','=','-'].includes(k)){
    e.preventDefault();if(k===' '&&tipo){detener=true;keys.add(' ');refresh();return}if(k===' '){if(!e.repeat){if(anclado)cambiarMarcha();else pilot(!auto)}return}
    if(k==='+'||k==='='||k==='-'){
@@ -463,7 +502,7 @@ function setupVisit(i,flight){
   }
  }
  function keyup(e){keys.delete(e.key.length===1||e.key==='Shift'?e.key.toLowerCase():e.key);refresh()}
- function pause(){drag=null;keys.clear();prev=0;liberarMando();motion=nuevaInercia();if(seguir){seguir=false;stride=0;mostrarRuta();refresh()}else if(engine&&!anclado)pilot(false)}
+ function pause(){medicion?.(0,false);anteriorMovil=false;drag=null;keys.clear();prev=0;liberarMando();motion=nuevaInercia();if(seguir){seguir=false;stride=0;mostrarRuta();refresh()}else if(engine&&!anclado)pilot(false)}
  function visibilidad(){if(document.hidden){clearTimeout(proxima);pause()}else if(alive){prev=0;refresh()}}
  document.addEventListener('visibilitychange',visibilidad);
  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',pause);
@@ -476,9 +515,36 @@ function setupVisit(i,flight){
   if(x||y){if(seguir&&flight){motion.vuelo=pasoRuta();pilot(true)}salirRuta();limite=false}
   stickX=x;stickY=y;refresh()
  });
- canvas.onpointerdown=e=>{if(!engine||tipo)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];canvas.focus({preventScroll:true})};
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null;refresh()};
- canvas.onpointermove=e=>{if(!drag)return;if(orbit||seguir||anclado)pilot(false);let dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];cam.yaw-=dx*.006;cam.tilt=clamp(cam.tilt-dy*.004,flight?.09:-.78,flight?1.39:.85);refresh()};
+ function centrarVista(){
+  alinear(motion);posicion=0;syncCamera();
+  canvas.focus({preventScroll:true});refresh()
+ }
+ $('#alinear').onclick=centrarVista;
+ // El mando de movimiento y el visor retienen punteros distintos en una pantalla táctil.
+ canvas.onpointerdown=e=>{
+  if(!engine||drag||e.button!==0)return;
+  e.preventDefault();canvas.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,id:e.pointerId};
+  canvas.focus({preventScroll:true})
+ };
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(drag?.id!==e.pointerId)return;
+  drag=null;motion.espera=2.15;refresh()
+ };
+ canvas.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  const sensibilidad=clamp(5.5/canvas.clientWidth,.0048,.012);
+  if(!flight&&!tipo&&!tercera&&!anclado){
+   cam.yaw-=dx*sensibilidad;cam.tilt=clamp(cam.tilt-dy*.004,-.78,.85)
+  }else mirar(motion,-dx*sensibilidad,-dy*.004,interior);
+  refresh()
+ };
+ canvas.ondblclick=centrarVista;
+ canvas.onwheel=e=>{
+  if(document.activeElement!==canvas||interior||flight&&ocultar||!tipo&&!flight&&!tercera||e.ctrlKey)return;
+  e.preventDefault();motion.zoom=clamp(motion.zoom*Math.exp(clamp(e.deltaY,-170,170)*.0015),.72,1.52);refresh()
+ };
  $('#minimap').onclick=e=>{if(!engine)return;let r=radar.getBoundingClientRect(),size=flight?(trayecto&&!historic&&anclado?590:2020):450;relocate((flight?0:cam.x)+((e.clientX-r.left)/r.width-.5)*size,(flight?0:cam.y)+((e.clientY-r.top)/r.height-.5)*size)};
  water.onchange=()=>{if(engine){engine.update(water.checked);refresh()}};
  $('#enlarge').onclick=async()=>{if(document.fullscreenElement){await document.exitFullscreen();return}if(panel.classList.contains('expanded')){panel.classList.remove('expanded');return}
@@ -502,8 +568,8 @@ function setupVisit(i,flight){
  async function load(){
   const t=++task,timer=setTimeout(()=>ctl.abort(),16000);
   try{
-   const [data,laminas]=await Promise.all([terrain(i,ctl.signal),hay&&epoca===2?fotosPlaza(i):null]);clearTimeout(timer);if(!alive||t!==task)return;
-   src=epoca===2?{...data.src,laminas,vehiculo:tipo}:{...escenaEpoca(data.src,epoca),vehiculo:tipo};
+   const [data,laminas,hilera]=await Promise.all([terrain(i,ctl.signal),hay&&epoca===2?fotosPlaza(i):null,i===44&&epoca===1?fotoHilera():null]);clearTimeout(timer);if(!alive||t!==task)return;
+   src=epoca===2?{...data.src,laminas,vehiculo:tipo}:{...escenaEpoca(data.src,epoca),vehiculo:tipo,hilera};
    if(src.dem)altura=terrenoIGN(src).height;
    if(!src.tiles&&!src.dem&&!data.photo)throw Error('datos');
    const originals=meshTown(src);bodies=epoca?hitos(src,originals):[];indexar();engine=createScene(canvas,src,bodies,epoca<2?null:data.photo,water.checked,flight);
@@ -514,7 +580,7 @@ function setupVisit(i,flight){
    if(epoca<2){
     water.parentElement.hidden=true;
     report.textContent='Interpretación del paisaje · '+cortesPueblo[i][epoca][1]+' · Relieve contemporáneo';
-    $('.flightcredit').textContent='Recreación · Relieve y huellas © IGN · CC BY 4.0'
+    $('.flightcredit').textContent=hilera?'© IGN · CC BY 4.0 · Estevoaei · CC BY-SA 4.0':'Recreación · Relieve y huellas © IGN · CC BY 4.0'
    }else if(hay&&laminas?.some(Boolean)){
     const autor=i===14?'L. Vallés · CC BY-SA 3.0':'Estevoaei · CC BY-SA 4.0';
     $('.flightcredit').textContent='© IGN · CC BY 4.0 · Fotos de '+autor;
@@ -555,6 +621,16 @@ function setupVisit(i,flight){
     else {cam.x=x;cam.y=y;cam.yaw=yaw;cam.tilt=i===14?-.19:-.124}
     panel.scrollIntoView({block:'center'});refresh()
    };
+   if(i===44&&epoca===1&&!flight&&!tipo){
+    function casa(n){
+     reset();Object.assign(cam,paradaCasas(n));home={...cam};
+     for(const a of $$('[data-casa]'))a.setAttribute('aria-pressed',String(+a.dataset.casa===n));
+     panel.scrollIntoView({block:'center'});canvas.focus({preventScroll:true});refresh()
+    }
+    for(const a of $$('[data-casa]'))a.onclick=()=>casa(+a.dataset.casa);
+    if(location.hash.endsWith('/casas'))casa(2);
+    if(!hilera)report.textContent+=' · Fotografía de las casas no disponible'
+   }
    startGPU().then(()=>{if(alive&&!gpu){sinGPU=true;currentScene.cargarPersona(refresh)}});
    const today=report.textContent,past=new Map(),initial=engine,credit=$('.flightcredit'),nowCredit=credit.textContent;
    function selectEra(n,img){

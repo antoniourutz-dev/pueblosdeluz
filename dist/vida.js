@@ -29,6 +29,7 @@ function panelVida(i,flight,contexto){
  ${!flight&&epoca?`<div class="jornada"><label for="momento">Vida en la calle</label><select id="momento">${franjas.map((name,j)=>`<option value="${j}">${name}</option>`).join('')}<option value="3">Sin habitantes</option></select><button id="pausaVida" aria-pressed="false">Pausar</button></div>`:''}
  <details class="criterio"><summary>${epoca<2?'Recreación · ':''}${titulo}</summary>
  <p>${explicacion}</p><p>${epoca===0?'Se han retirado caminos urbanos, fotografías, redes modernas y construcciones. La visita permite observar el lugar de la futura plaza.':epoca===1?'Se representan el espacio central y varios grupos de viviendas. El terreno y los caminos de tierra son interpretativos. La ausencia de una casa en la maqueta no permite fecharla.':'Las tomas se proyectan sobre partes visibles de la fachada. Las fotografías originales y sus licencias se consultan en la ficha del pueblo.'}</p>
+ ${i===44?'<p>La forma de las copas se inspira en la dehesa, con encinas, alcornoques y olivos. Las alturas medidas provienen de la malla actual. Las especies, la forma de las ramas y el matorral son interpretaciones.</p>':''}
  ${epoca&& !flight?'<p>La gente, las pausas de trabajo y los vehículos son recreaciones. Los recorridos siguen caminos del modelo. Los personajes son anónimos y sus horarios ilustrativos.</p>':''}
  <p>${href(fasesLugar[i][dest].url,fasesLugar[i][dest].fuente)} · ${btn('cronica/'+(i===14?18:19),'Leer el capítulo','book','bare')} ${btn('pueblo/'+i,'Documentación','pic','bare')}</p>
  </details></section>`

@@ -89,9 +89,9 @@ function pintarPersona(a,view,face,level,detallado,ctx,screen){
  for(const [p,col] of faces.sort((x,y)=>y[2]-x[2]))face(p,col)
 }
 function seguirPersona(cam,phase,stride,blocked,m=null,dt=.016){
- const yaw=cam.yaw+(m?.angulo||0),u=Math.sin(yaw),v=-Math.cos(yaw);
+ const yaw=cam.yaw+(m?.angulo||0)+(m?.mirada||0),u=Math.sin(yaw),v=-Math.cos(yaw);
  let d=0;
- for(let a=.1;a<=4.21;a+=.15){
+ for(let a=.1;a<=4.21*(m?.distancia||1);a+=.15){
   const x=cam.x-u*a,y=cam.y-v*a;
   if(blocked(x,y)||blocked(x+v*.2,y-u*.2)||blocked(x-v*.2,y+u*.2))break;
   d=a
@@ -103,5 +103,5 @@ function seguirPersona(cam,phase,stride,blocked,m=null,dt=.016){
   m.camara=Math.min(d,suavizar(m.camara,d,dt,.18));d=m.camara
  }
  if(d<1.38)return cam;
- return {...cam,yaw,x:cam.x-u*d,y:cam.y-v*d,z:1.47+d*.175,tilt:clamp(cam.tilt+(cam.sueloReal?.254:.20),-.055,.44),avatar:{x:cam.x,y:cam.y,yaw:cam.yaw+(m?.rumbo||0),phase,stride,ciclo:m?.ciclo,tiempo:m?.tiempo||0,lean:clamp((m?.turn||0)*stride*.053,-.09,.09)}}
+ return {...cam,yaw,x:cam.x-u*d,y:cam.y-v*d,z:Math.max(.7,1.44+d*Math.tan(.175+(m?.elevar||0))),tilt:clamp(cam.tilt+(cam.sueloReal?.254:.20)+(m?.elevar||0),-.27,1.12),avatar:{x:cam.x,y:cam.y,yaw:cam.yaw+(m?.rumbo||0),phase,stride,ciclo:m?.ciclo,tiempo:m?.tiempo||0,lean:clamp((m?.turn||0)*stride*.053,-.09,.09)}}
 }

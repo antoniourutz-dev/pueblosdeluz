@@ -60,7 +60,7 @@ function generarRelieve(src){
 function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
  const w=buf.width,h=buf.height,px=new Uint32Array(buf.data.buffer),kx=w/W,ky=h/H;
  const near=model.cerca?.12:1;
- const pavimento=model.cerca&&fine?granoPiedra():null;
+ const pavimento=model.cerca&&fine?(model.rural?granoCampo():granoPiedra()):null;
  const rapido=model.cerca&&model.level<2;
  const projected=model.projected??=model.points.map(()=>new Float64Array(10));
  for(let k=0;k<projected.length;k++){
@@ -106,7 +106,7 @@ function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
      const u=(tx-896)*106.25,v=(ty-896)*106.25;
      const r=val&255,g=(val>>8)&255,b=(val>>16)&255;
      const ratio=(24-z)*.035;
-     const k=r+4>g?ratio:ratio*.08;
+     const k=model.rural?0:r+4>g?ratio:ratio*.08;
      const noise=pavimento[((v&255)<<8)+(u&255)]*ratio;
      val=0xff000000|Math.max(0,Math.min(255,r+(175-r)*k+noise))|
       (Math.max(0,Math.min(255,g+(163-g)*k+noise))<<8)|(Math.max(0,Math.min(255,b+(146-b)*k+noise))<<16)
@@ -119,8 +119,8 @@ function pintarTerreno(model,buf,tex,view,screen,W,H,zbuf,tilt,focal,fine=null){
      const blue=(((a>>16&255)*du+(b>>16&255)*p)*dv+((c>>16&255)*du+(d>>16&255)*p)*q);
      const factor=Math.min(1,(26-z)*.060);
      const texel=pavimento[(((v*17)|0)&255)*256+(((u*17)|0)&255)];
-     const k=factor*Math.min(.75,Math.max(0,(6+red-green)*.095));
-     const g=texel*factor*(k+.12);
+     const k=model.rural?0:factor*Math.min(.75,Math.max(0,(6+red-green)*.095));
+     const g=texel*factor*(model.rural?.91:k+.12);
      val=0xff000000|Math.max(0,Math.min(255,red+(177-red)*k+g))|(Math.max(0,Math.min(255,green+(163-green)*k+g))<<8)|(Math.max(0,Math.min(255,blue+(143-blue)*k+g))<<16)
     }
     if(z>610){let fade=Math.min(1,(z-610)/1050),l=1-fade;val=0xff000000|((val&255)*l+226*fade)|(((val>>8&255)*l+224*fade)<<8)|(((val>>16&255)*l+199*fade)<<16)}
@@ -149,4 +149,16 @@ function granoPiedra(){
   baldosa[v*256+u]=tono+junta+seed/2147483647*23-12
  }
  return baldosa
+}
+
+let hierba;
+function granoCampo(){
+ if(hierba)return hierba;
+ let s=14547;const rnd=()=>((s=s*16807%2147483647)/2147483647);
+ hierba=new Int8Array(65536);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+  const u=x*Math.PI/128,v=y*Math.PI/128;
+  hierba[x+256*y]=(rnd()-.5)*43+5*Math.sin(3*u+4*v)+7*Math.cos(9*u-5*v)+4*Math.cos(19*v+8*u)
+ }
+ return hierba
 }

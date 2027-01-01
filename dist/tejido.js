@@ -102,39 +102,100 @@ function datosMalla(src){
 
 
 // El follaje es interpretado. La nube sitúa la copa y da su altura.
+// Perfiles de copa inspirados en la dehesa de Vegaviana. Las especies y el
+// sotobosque se interpretan, las posiciones medidas conservan su altura LiDAR.
 const hojasLocal=new Map();
-function encina(semilla,vuelo){
+const porteArbol=[1.11,1.02,.76,.92,1.07,.88];
+function encina(semilla,vuelo=false){
  const key=semilla+10*Number(vuelo);if(hojasLocal.has(key))return hojasLocal.get(key);
  const tile=document.createElement('canvas'),g=tile.getContext('2d');
- tile.width=tile.height=384;
+ tile.width=tile.height=448;
  let s=20071+semilla*991;
- const rand=()=>((s=s*16807%2147483647)/2147483647);
- g.lineCap='round';
- if(!vuelo){
-  for(let k=0;k<15;k++){
-   let x=197+(rand()-.5)*8,u=175+rand()*36,v=210+rand()*45;
-   g.lineWidth=7+rand()*5;g.strokeStyle=['#564539','#43372c','#6a5742'][k%3];
-   g.beginPath();g.moveTo(x,381);g.lineTo(u,v);g.lineTo(45+rand()*278,85+rand()*80);g.stroke()
+ const rnd=()=>((s=s*16807%2147483647)/2147483647);
+ g.lineCap='round';g.lineJoin='round';
+ const hojas=[[90,110,57],[84,102,61],[121,139,92],[110,134,57],[76,101,63],[121,137,80]][semilla];
+ const olivo=semilla===2,alto=semilla===5;
+ const verde=(l,amarillo)=>'rgb('+Math.round(hojas[0]*l+amarillo)+','+Math.round(hojas[1]*l+amarillo*.68)+','+Math.round(hojas[2]*l+amarillo*.36)+')';
+ function rama(x,y,b,c,r){
+  const k=(rnd()-.5)*Math.min(27,r*3.1),m=(x+b)/2+k,n=(y+c)/2;
+  for(const [w,d,color] of [[1,0,'#493b2d'],[.76,-.07,'#584838'],[.34,-.26,'#75614d'],[.1,-.38,'#897562']]){
+   g.lineWidth=r*w;g.strokeStyle=color;g.beginPath();g.moveTo(x+d*r,y);
+   g.lineTo(m+d*r,n);g.lineTo(b+d*r,c);g.stroke()
   }
  }
- const groups=Array.from({length:104},(_,j)=>{
-  const a=rand()*6.283,t=Math.sqrt(rand()),r=(122+rand()*35)*t,h=Math.sin(a);
-  const x=192+Math.cos(a)*r,y=vuelo?192+h*r:125+h*r*.57;
-  return {x,y,m:22+rand()*21,depth:t,light:1.04-(x+y*.6)/650-.16*t+rand()*.16}
- });
- groups.sort((a,b)=>b.depth-a.depth);
- for(const {x,y,m,light} of groups){
-  const tone=semilla*2;
-  for(let j=0;j<125;j++){
-   const a=rand()*6.283,r=Math.sqrt(rand()),dx=Math.cos(a)*r,dy=Math.sin(a)*r;
-   const val=light*(.74+rand()*.34-dy*.27-dx*.09)*(j<22?.74:1);
-   const u=x+dx*m,v=y+dy*m*(vuelo?1:.86);
-   g.fillStyle='rgb('+Math.floor((86+tone)*val)+','+Math.floor((105+tone)*val)+','+Math.floor((67+tone)*val)+')';
-   if(j<22){g.beginPath();g.arc(u,v,6.2+rand()*3,0,Math.PI*2);g.fill()}
-   else g.fillRect(u,v,1.3+rand()*4,1.4+rand()*4)
+ const centros=[];
+ let y0=alto?278:320,x0=207+rnd()*34;
+ if(!vuelo){
+  for(let i=0;i<6;i++)rama(224,417,224+(rnd()-.5)*71,446,4+rnd()*6);
+  rama(224,439,x0,y0,(olivo?12:18)+rnd()*8)
+ }
+ for(let i=0;i<12;i++){
+  const t=i/11,ang=t*6.28,off=(rnd()-.5)*30;
+  const x=vuelo?224+Math.cos(ang)*123:79+287*t+off;
+  const y=vuelo?224+Math.sin(ang)*127:62+Math.pow(Math.abs(2*t-1),1.6)*(alto?126:87)+rnd()*61;
+  const ax=x0+(x-x0)*(.38+rnd()*.42),ay=y+(y0-y)*(.27+rnd()*.27);
+  if(!vuelo){
+   rama(x0+(rnd()-.5)*8,y0+11*rnd(),ax,ay,4+rnd()*6);
+   rama(ax,ay,x,y,3.8+rnd()*4)
+  }
+  for(let j=0;j<8;j++){
+   const a=j*2.4+i,r=j?rnd()*65:0;
+   const cx=Math.max(43,Math.min(405,x+Math.cos(a)*r)),cy=Math.max(43,Math.min(405,y+Math.sin(a)*r+(vuelo?0:23*rnd())));
+   if(!vuelo&&j%2)rama(ax,ay,cx,cy,1+rnd()*2.2);
+   centros.push({cx,cy,r:18+rnd()*(olivo?20:28),l:.75+(405-cx)/1200-cy/690+.27*rnd()})
+  }
+ }
+ if(!vuelo)for(let k=0;k<17;k++)centros.push({cx:94+247*rnd(),cy:145+rnd()*63,r:18+rnd()*30,l:.34+rnd()*.34});
+ if(vuelo)for(let k=0;k<32;k++)centros.push({cx:154+rnd()*142,cy:157+rnd()*134,r:37,l:.73+rnd()*.41});
+ centros.sort((a,b)=>a.l-b.l);
+ for(const {cx,cy,r,l} of centros){
+  const theta=rnd()*6.28;
+  for(let j=0;j<27;j++){
+   const a=theta+j*2.4,u=r*Math.sqrt(rnd());
+   const x=cx+Math.cos(a)*u,y=cy+Math.sin(a)*u*(vuelo?1:.76),m=r*(.16+.24*rnd());
+   const light=l*(.83+(cy-y)/r*.28+.21*rnd());
+   g.fillStyle=verde(Math.max(.26,light*.74),3);
+   g.beginPath();g.arc(x,y,m,0,6.284);g.fill();
+   for(let p=0;p<8;p++){
+    const dx=(rnd()-.5)*m*2.6,dy=(rnd()-.65)*m*2.15;
+    g.fillStyle=verde(Math.max(.25,light*(1+.69*rnd()-.43*dy/m)),rnd()*11);
+    g.fillRect(x+dx,y+dy,1+rnd()*4,1+rnd()*2.8)
+   }
   }
  }
  hojasLocal.set(key,tile);return tile
+}
+function matorral(n){
+ const key=20+n;if(hojasLocal.has(key))return hojasLocal.get(key);
+ const c=document.createElement('canvas');c.width=192;c.height=128;
+ const g=c.getContext('2d');
+ let s=1777+44*n;const rnd=()=>((s=s*16807%2147483647)/2147483647);
+ for(let j=0;j<460;j++){
+  const d=(rnd()-.5)*146,x=96+d,y=124-(1-Math.pow(d/89,2))*(8+106*rnd());
+  g.strokeStyle=['#a39247','#707235','#75804a','#737d50'][n];
+  g.lineWidth=.8+rnd()*1.7;g.beginPath();g.moveTo(96+d*.26,125);g.quadraticCurveTo(x,110,x+(rnd()-.5)*25,y);g.stroke();
+  g.fillStyle=j%11===0?['#d7c778','#efd273','#faf6ce','#9880ac'][n]:j%3?'#798543':'#a2a964';
+  g.fillRect(x,y,1+rnd()*3,1+rnd()*4)
+ }
+ hojasLocal.set(key,c);return c
+}
+function bajoEncinas(src,trees,buildings){
+ if(src.archive||!trees.length||!src.malla&&!src.historica)return [];
+ const lista=[];
+ let seed=src.id+2913;const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(const t of trees){
+  if(Math.max(Math.abs(t.x),Math.abs(t.y))>360||!src.historica&&rnd()>.64)continue;
+  const n=src.historica?6:2;
+  for(let j=0;j<n;j++){
+   const a=6.28*rnd(),r=src.historica?.7+rnd()*4:.36+rnd()*.74;
+   const x=t.x+r*Math.sin(a),y=t.y+r*Math.cos(a);
+   if(buildings.some(b=>Math.abs(x-b.x)<b.r&&Math.abs(y-b.y)<b.r&&b.collide!==false&&inShape(b.p,x,y)))continue;
+   if(src.roads.length&&nearWay(src.roads,x,y).dist<2.8)continue;
+   const h=(.3+.64*rnd())*(src.historica?1:.62);
+   lista.push({x,y,h,r:h*.87,n:Math.floor(rnd()*4),tree:true,arbusto:true})
+  }
+ }
+ return lista
 }
 
 

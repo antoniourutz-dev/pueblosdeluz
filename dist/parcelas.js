@@ -343,5 +343,33 @@ function hitos(src,buildings){
    for(let k=-1;k<=1;k++)box(x+4.3*k,y,2.65,d*.62,h+.37,.36,'#666057')
   }
  }
+ if(i===44&&src.epoca===1&&src.hilera){
+  // La fotografía permite recuperar una sucesión de casas, no su dirección exacta.
+  // Se reserva este tramo entre huellas del núcleo inicial, sin tocar el modelo actual.
+  for(let k=result.length-1;k>=0;k--)if([474,552,412,515].includes(result[k].fid))result.splice(k,1);
+  start(-13.8,-147.8,Math.atan2(29.3,58.5));
+  function pared(u,w,prof,frente,altoIz,altoDer,x0,x1,y0,y1,yBase,id){
+   base=pos(u+w/2,frente);
+   box(u+w/2,frente-prof/2,w,prof,-.2,altoIz+.2,white,tile);
+   const b=result.at(-1),q=b.faces[2].q;
+   b.casa=id;b.pieza='Vivienda '+id;
+   // Los vértices son compartidos por fachada, medianeras y tejado.
+   q[3][2]=b.faces[0].q[2][2]=altoDer;
+   const uv=[[x1,yBase],[x0,yBase],[x0,y0],[x1,y1]].map(([x,y])=>[x+50,y+384]);
+   b.faces[2].lamina={imagen:src.hilera,uv};
+  }
+  casasVegaviana.forEach(([a,b,c,h,j,k,s],n)=>{
+   const u=n*10.91,w=7.06;
+   pared(u,w,7.5,0,7.12,6.01,a,b,h,j-6,s,n+1);
+   pared(u+w,10.91-w,6.75,-.53,3.54,3.54,b,c,k,k-3,s,n+1);
+   // Continuar la pendiente hasta la medianera sobre el acceso retranqueado.
+   box(u+1.12,-4.58,.7,.74,6.76,1.22,'#ece8d8');
+   box(u+1.12,-4.58,.85,.85,7.98,.12,'#745041');
+   box(u+1.12,.245,1.7,.6,2.77,.12,'#837561');
+   for(let j=0;j<2;j++)box(u+1.12,.52,1.58,.038,2.9+j*.63,.037,'#3b3b33');
+   for(let j=0;j<7;j++)box(u+.4+j*.24,.52,.025,.038,2.89,.68,'#49463a');
+   box(u+8.94,-.35,1.64,.52,-.38,.46,'#b8ab94')
+  })
+ }
  return result
 }

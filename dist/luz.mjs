@@ -17,7 +17,7 @@ function textura(roof){
  return tex
 }
 import {vehiculo} from './garaje.mjs';
-import {avion,viajero,vestirVecino} from './figuras.mjs';
+import {avion,viajero,vestirVecino,sentarEnTractor} from './figuras.mjs';
 function caminante(){
  const group=new T.Group(),up=new T.Vector3(0,1,0),temp=new T.Vector3();
  group.updatePose=(a,level)=>{
@@ -36,23 +36,57 @@ function caminante(){
  };
  return group
 }
-function arboleda(trees,dem){
- if(!trees.length)return null;
- const g=new T.Group(),mat=new T.Matrix4(),vec=new T.Vector3(),rot=new T.Quaternion(),sc=new T.Vector3();
- const crowns=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({roughness:1,flatShading:true}),trees.length*4);
- const trunks=new T.InstancedMesh(new T.CylinderGeometry(.098,.25,1,7),new T.MeshStandardMaterial({color:'#695241'}),trees.length);
- trees.forEach(({x,y,h,n},k)=>{
-  const base=dem.height(x,y);
-  trunks.setMatrixAt(k,mat.makeScale(1,h*.61,1).setPosition(x,base+h*.245,y));
-  for(let j=0;j<4;j++){
-   const a=j*2.08+n,d=j?.246:0;
-   vec.set(x+h*d*Math.cos(a),base+h*(j?.57:.76),y+h*d*Math.sin(a));
-   rot.setFromEuler(new T.Euler(.12,a,.18));sc.set(.32*h,.24*h,.31*h);
-   crowns.setMatrixAt(k*4+j,mat.compose(vec,rot,sc));
-   crowns.setColorAt(k*4+j,new T.Color().setHSL(.212+n*.006,.25+.016*n,.062+(j?.008:.039)+n*.006))
+// Se comparte una geometría por porte y se reutilizan las texturas que emplea
+// la vista ligera. Las copas cenitales evitan ver una cruz al pasar por encima.
+function arboleda(trees,matas,dem,flight){
+ const grupo=new T.Group(),matriz=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),sc=new T.Vector3();
+ const lotes=[];
+ function lote(lista,textura,tipo){
+  if(!lista.length)return;
+  const cenital=tipo==='copa',suelo=tipo==='mata';
+  const map=new T.CanvasTexture(textura);map.colorSpace=T.SRGBColorSpace;
+  const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.98,alphaTest:.32});
+  const capas=cenital?1:2;
+  const hojas=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,lista.length*capas);
+  hojas.receiveShadow=true;hojas.castShadow=!suelo&&!cenital;
+  hojas.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // El recorte de cada lote se decide antes de subir las matrices a la GPU.
+  hojas.frustumCulled=false;grupo.add(hojas);
+  const items=[];
+  for(const {x,y,h,n} of lista){
+   const z=dem.height(x,y),ancho=h*(suelo?1.5:porteArbol[n]);
+   const matrices=[];
+   for(let j=0;j<capas;j++){
+    v.set(x,z+h*(cenital?.71:.5),y);
+    q.setFromEuler(new T.Euler(cenital?-Math.PI/2:0,n*.61+j*Math.PI/2,0,'YXZ'));
+    sc.set(ancho,cenital?ancho:h,1);
+    matrices.push(matriz.compose(v,q,sc).clone())
+   }
+   items.push({x,y,matrices})
   }
- });
- crowns.castShadow=trunks.castShadow=true;crowns.receiveShadow=true;g.add(crowns,trunks);return g
+  lotes.push({hojas,items,cenital,suelo})
+ }
+ for(let n=0;n<6;n++){
+  const lista=trees.filter(t=>t.n===n);
+  if(!lista.length)continue;
+  lote(lista,encina(n,false),'arbol');
+  if(flight)lote(lista,encina(n,true),'copa')
+ }
+ if(!flight)for(let n=0;n<4;n++)lote(matas.filter(t=>t.n===n),matorral(n),'mata');
+ let cx=Infinity,cy=Infinity,level=-1;
+ grupo.actualizar=cam=>{
+  if(level===cam.quality&&Math.hypot(cam.x-cx,cam.y-cy)<(flight?24:7))return;
+  cx=cam.x;cy=cam.y;level=cam.quality;
+  for(const {hojas,items,suelo,cenital} of lotes){
+   let total=0;
+   const d2=(suelo?[23,43,73]:flight?[410,700,1100]:[165,260,445])[level]**2;
+   for(const t of items)if((t.x-cx)**2+(t.y-cy)**2<d2){
+    for(const m of t.matrices)hojas.setMatrixAt(total++,m)
+   }
+   hojas.count=total;hojas.visible=total>0;hojas.instanceMatrix.needsUpdate=true
+  }
+ };
+ return grupo
 }
 export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=>{}){
  const renderer=new T.WebGLRenderer({canvas,context,antialias:true,alpha:false});
@@ -74,7 +108,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   }`
  }));
  scene.add(sky);scene.fog=new T.Fog('#e7dec9',flight?420:190,flight?1670:800);
- const root=construir(src,bodies,dem,true);scene.add(root);
+ const root=construir(src,bodies,dem,'visor');scene.add(root);
  const alzados=new Map();
  for(const b of bodies)if(b.special)for(const lado of b.faces)if(lado.lamina){
   const img=lado.lamina.imagen;
@@ -85,7 +119,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   }
   const geo=new T.BufferGeometry(),{nodos,piezas}=rejillaAlzado(lado),baseZ=dem.height(...b.anchor);
   geo.setAttribute('position',new T.Float32BufferAttribute(nodos.flatMap(({p})=>[p[0],baseZ+p[2],p[1]]),3));
-  geo.setAttribute('uv',new T.Float32BufferAttribute(nodos.flatMap(({f})=>[f[0]/960,f[1]/640]),2));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(nodos.flatMap(({f})=>[f[0]/(img.naturalWidth||960),f[1]/(img.naturalHeight||640)]),2));
   geo.setIndex(piezas.flat());
   const textura=new T.Mesh(geo,alzados.get(img));textura.renderOrder=lado.soloFoto?2:1;
   scene.add(textura)
@@ -124,7 +158,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   }else{
    suelo.material.color.setHex(0xb8b68c);root.getObjectByName('Tejados PNOA').material.color.setHex(0xb96348)
   }
- }else if(src.detail){
+ }else if(src.detail||src.historica){
   // La ventana de 425 m comparte los mismos vértices del MDT general.
   const n=src.laser?224:(dem.n-1)/8,geo=new T.PlaneGeometry(425,425,n,n);
   geo.rotateX(-Math.PI/2);
@@ -137,27 +171,13 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
  }
  const tiles=textura(true),plaster=textura(false);
  for(const m of root.children){
-  if(m.name==='Cubiertas'||m.name==='Fachadas'||m.name.startsWith('Monumento')){
-   const roof=m.name==='Cubiertas',mat=m.material;mat.map=mat.bumpMap=roof?tiles:plaster;
+  if(m.name.startsWith('Cubiertas')||m.name.startsWith('Fachadas')||m.name.startsWith('Monumento')){
+   const roof=m.name.startsWith('Cubiertas'),mat=m.material;mat.map=mat.bumpMap=roof?tiles:plaster;
    mat.bumpScale=roof?.047:.012
   }
  }
- const leaves=arboleda(base.trees,dem);if(leaves)scene.add(leaves);
- // Copas recortadas en dos planos cruzados, con un núcleo sólido a vista de pájaro.
- if((src.malla||src.historica)&&leaves){
-  const treeMap=new T.CanvasTexture(encina(2,false));treeMap.colorSpace=T.SRGBColorSpace;
-  const mat=new T.MeshStandardMaterial({map:treeMap,side:T.DoubleSide,roughness:.98,alphaTest:.43});
-  const planes=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,base.trees.length*2);
-  const matrix=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),scale=new T.Vector3();
-  base.trees.forEach(({x,y,h,n},k)=>{
-   for(let j=0;j<2;j++){
-    v.set(x,dem.height(x,y)+h*.53,y);
-    q.setFromEuler(new T.Euler(0,n*.61+j*Math.PI/2,0));scale.set(1.05*h,1.08*h,1);
-    planes.setMatrixAt(2*k+j,matrix.compose(v,q,scale))
-   }
-  });
-  planes.receiveShadow=true;scene.add(planes)
- }
+ const leaves=arboleda(base.trees,base.matorrales||[],dem,flight);scene.add(leaves);
+ const road=root.getObjectByName('Vías'),walk=root.getObjectByName('Aceras'),irrigation=root.getObjectByName('Riego');
  const garaje=new Map(),vecinos=[];
  let figure=flight?avion():caminante(),closed=false;
  (flight?camera:scene).add(figure);
@@ -174,15 +194,15 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
  light.shadow.mapSize.set(size,size);
  const radius=flight?365:84;
  Object.assign(light.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.5,far:2300});light.shadow.camera.updateProjectionMatrix();
- let width,height,ratio,lastCenter=null,active=null,third=null,franja=-1;
+ let width,height,ratio,muestraSombra=0,lastCenter=null,active=null,third=null,franja=-1;
  const detail=root.children.filter(m=>m.name.startsWith('Huecos'));
  function draw(cam,water){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-  const scale=Math.min(devicePixelRatio||1,[.78,1.1,1.75][cam.quality],Math.sqrt(2950000/(w*h)));
+  const scale=Math.min(devicePixelRatio||1,(cam.escala||1)*[.85,1.06,1.65][cam.quality],Math.sqrt((cam.moviendo?1650000:2950000)/(w*h)));
   if(w!==width||h!==height||scale!==ratio||third!==!!cam.avatar){
    third=!!cam.avatar;
    width=w;height=h;ratio=scale;
-   renderer.setPixelRatio(scale);renderer.setSize(w,h,false);camera.aspect=w/h;
+   renderer.setDrawingBufferSize(w,h,scale);camera.aspect=w/h;
    camera.fov=2*Math.atan2(h/2,Math.min(h*(cam.avatar?.94:1.04),w*.84))*180/Math.PI;camera.updateProjectionMatrix()
   }
   // Mantener los pies y la cámara sobre la coronación, incluso si el MDT interpola el talud.
@@ -195,9 +215,9 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   }
   if(surface.image!==base.ground()){surface.image=base.ground();surface.needsUpdate=true}
   if(texture&&texture.image!==base.detail()){texture.image=base.detail();texture.needsUpdate=true}
-  const irrigation=root.getObjectByName('Riego');
+  leaves.actualizar(cam);
   if(irrigation)irrigation.material.color.set(water?'#aaffff':'#a0b7a3');
-  const road=root.getObjectByName('Vías'),walk=root.getObjectByName('Aceras');
+
   if(road)road.visible=!flight||cam.z<65;if(walk)walk.visible=!flight||cam.z<65;
   for(let m of detail){
    const b=m.geometry.boundingSphere;
@@ -222,6 +242,7 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
     const t=cam.auto.tipo;
     if(!garaje.has(t)){const coche=vehiculo(t);garaje.set(t,coche);scene.add(coche)}
     const coche=garaje.get(t);coche.visible=true;
+    if(t==='tractor'&&figure.liberar)sentarEnTractor(coche,figure);
     coche.actualizar(cam.auto,floor(cam.auto.x,cam.auto.y)+.07)
    }
    for(const obj of vecinos)if(obj)obj.visible=false;
@@ -238,8 +259,8 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
     const vecino=vecinos[a.id];
     if(vecino){vecino.visible=true;vecino.updatePose(a,floor(a.x,a.y)+.045)}
    }
-   figure.visible=!!cam.avatar;
-   if(figure.visible)figure.updatePose(cam.avatar,floor(cam.avatar.x,cam.avatar.y))
+   figure.visible=!!cam.avatar||!!(cam.auto&&figure.parent===garaje.get(cam.auto.tipo));
+   if(cam.avatar)figure.updatePose(cam.avatar,floor(cam.avatar.x,cam.avatar.y))
   }
   const anchor=flight?new T.Vector3(0,0,0):camera.position;
   if(!lastCenter||lastCenter.distanceTo(anchor)>20||franja!==cam.franja){
@@ -250,7 +271,12 @@ export function iniciarGPU(canvas,context,src,bodies,dem,base,flight,onReady=()=
   }
   const shadows=cam.quality!==0;
   if(shadows!==active){renderer.shadowMap.enabled=shadows;renderer.shadowMap.needsUpdate=true;active=shadows}
+  // El mapa solar de elementos estáticos se renueva por sectores. En primer
+  // plano, el personaje conserva sombra dinámica a máxima calidad.
   renderer.shadowMap.autoUpdate=(figure.visible||!!cam.auto)&&!flight&&cam.quality===2;
+  if(cam.moviendo&&!flight&&cam.quality===1&&(!muestraSombra||performance.now()-muestraSombra>=85)){
+   muestraSombra=performance.now();renderer.shadowMap.needsUpdate=true
+  }
   renderer.render(scene,camera)
  }
  return {draw,close(){closed=true;for(const o of vecinos)if(o){o.liberar();o.traverse(b=>b.skeleton?.dispose())}figure.liberar?.();figure.traverse(o=>o.skeleton?.dispose());

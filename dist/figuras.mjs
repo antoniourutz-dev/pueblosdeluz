@@ -108,7 +108,7 @@ export async function viajero(){
  const walk=mixer.clipAction(gltf.animations.find(c=>c.name==='Caminar')).play();
  const idle=mixer.clipAction(gltf.animations.find(c=>c.name==='Reposo')).play();
  model.updatePose=(a,floor)=>{
-  const t=a.phase/(2*Math.PI)+.4375;
+  const t=a.phase/(2*Math.PI)+73/127;
   walk.time=(t-Math.floor(t))*walk.getClip().duration;
   walk.weight=a.stride;idle.weight=1-a.stride;idle.time=(a.tiempo||0)%idle.getClip().duration;
   mixer.update(0);animar(a);model.position.set(a.x,floor+.003,a.y);
@@ -116,6 +116,55 @@ export async function viajero(){
  };
  model.liberar=()=>{mixer.stopAllAction();mixer.uncacheRoot(model)};
  return model
+}
+
+// Se sienta la misma malla del paseo. Las manos se orientan al aro y la cabeza
+// anticipa el giro. Esta postura es cinemática, independiente de la marcha grabada.
+export function sentarEnTractor(tractor,persona){
+ if(!persona?.updatePose||tractor.conducir)return;
+ const reserva=tractor.getObjectByName('Conductor provisional');
+ if(reserva)reserva.visible=false;
+ const v=(...p)=>new T.Vector3(...p);
+ const orientar=(eje,dir)=>new T.Quaternion().setFromUnitVectors(eje.clone().normalize(),dir.normalize());
+ const articulacion=k=>persona.getObjectByName(k);
+ const pelvis=articulacion('Hips');
+ pelvis.position.set(0,1.304,-.966);
+ pelvis.quaternion.identity();persona.rotation.set(0,Math.PI,0);persona.position.set(0,0,0);
+ articulacion('Spine02').rotation.x=.174;
+ const cuello=articulacion('neck'),manos=[];
+ for(const [lado,s] of [['Left',1],['Right',-1]]){
+  const hueso=k=>articulacion(lado+k),muslo=hueso('UpLeg'),rodilla=hueso('Leg'),pie=hueso('Foot');
+  const q=orientar(rodilla.position,v(.44*s,-.22,.91)),r=orientar(pie.position,v(.18*s,-.92,.31));
+  muslo.quaternion.copy(q);rodilla.quaternion.copy(q).invert().multiply(r);
+  pie.quaternion.copy(r).invert();
+  const brazo=hueso('Arm'),codo=hueso('ForeArm'),mano=hueso('Hand');
+  // Cinemática inversa de dos segmentos. El aro inclinado está en el espacio del tractor.
+  persona.updateMatrixWorld(true);
+  const origen=brazo.getWorldPosition(v()).applyMatrix4(persona.matrixWorld.clone().invert());
+  const superior=codo.position.length(),inferior=mano.position.length();
+  const inv=brazo.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(persona.quaternion);
+  manos.push(volante=>{
+   const a=.12+s*volante*.86,y=.23*Math.sin(a);
+   // La muñeca queda detrás del aro. El centro de la palma completa el agarre.
+   const dir=v(s*(.23*Math.cos(a)+.012),1.513+y*Math.cos(.91)+.029,-.522+y*Math.sin(.91)-.074).sub(origen);
+   const d=Math.min(dir.length(),superior+inferior-.001);
+   dir.normalize();
+   const c=(superior**2+d*d-inferior**2)/(2*d);
+   const flex=v(s*.57,-1,0);
+   flex.addScaledVector(dir,-flex.dot(dir)).setLength(Math.sqrt(Math.max(0,superior**2-c*c)));
+   const q=orientar(codo.position,dir.clone().multiplyScalar(c).add(flex));
+   const r=orientar(mano.position,dir.clone().multiplyScalar(d-c).sub(flex));
+   brazo.quaternion.copy(inv).multiply(q);
+   codo.quaternion.copy(q).invert().multiply(r);
+   mano.rotation.y=-s*.18
+  })
+ }
+ tractor.add(persona);persona.visible=true;
+ tractor.conducir=volante=>{
+  cuello.rotation.set(-.12,-volante*.52,0);
+  for(const colocar of manos)colocar(volante)
+ };
+ tractor.conducir(0)
 }
 
 // Proyección con profundidad por píxel para dispositivos sin WebGL 2.
@@ -189,7 +238,10 @@ function vertices(mesh){
 }
 export async function figuraLigera(flight,tipo=''){
  const model=flight?avion():tipo?vehiculo(tipo):await viajero(),draw=[];
- model.traverse(o=>{if(o.isMesh)draw.push(vertices(o))});
+ if(tipo==='tractor'){
+  try{sentarEnTractor(model,await viajero())}catch{/* Se mantiene la figura de reserva. */}
+ }
+ model.traverseVisible(o=>{if(o.isMesh)draw.push(vertices(o))});
  const tile=document.createElement('canvas'),out=tile.getContext('2d',{willReadFrequently:true});
  const memorias=[];let zbuf,image;
  return (ctx,W,H,cam,base,f)=>{
